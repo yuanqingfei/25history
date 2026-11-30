@@ -98,6 +98,11 @@ def family_block(path: Path, meta, pf=None, names=None):
                 continue
             if r["关系"] in SAME_GEN or (gen(m) is not None and gen(m) == gen(o)):
                 extra.append(f'{r["关系"]}：{o["姓名"]}')
+            elif gen(m) is not None and gen(o) is not None:
+                # 两端世代已知：关系写进节点，连线不带文字（带文字的连线会多占一层），由长辈指向晚辈
+                extra.append(f'{r["关系"]}：{o["姓名"]}')
+                a, b = (o, m) if gen(o) < gen(m) else (m, o)
+                edges.append(f'  {nid(a["id"])} -.-> {nid(b["id"])}')
             else:
                 edges.append(f'  {nid(m["id"])} -. {r["关系"]} .-> {nid(o["id"])}')
         label = m["姓名"] + "".join(f"<br/><small>{x}</small>" for x in extra)
