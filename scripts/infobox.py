@@ -61,35 +61,83 @@ def info_block(path: Path, meta, fams=None):
                       "| " + " | ".join(row) + " |", "", END]) + "\n"
 
 
+SAME_GEN = {"夫", "妻", "妃", "兄", "弟", "姊", "妹", "庶兄", "庶弟"}
+
+
 def family_block(path: Path, meta, pf=None, names=None):
+    """世系图：同一世代排在同一水平线（左侧“第N代”标尺以不可见连线定层）；
+    夫妻、兄弟写在节点内，不画连线（连线会把同辈挤到不同层）；帝王用金色标出。"""
     pf = person_files() if pf is None else pf
     names = roster() if names is None else names
     mem = meta.get("成员") or []
-    root = "ROOT"
-    lines = ["```mermaid", "graph TD", f'  {root}(["{meta["家族"]}（{meta.get("郡望", "")}）"])']
+    ids = {m["id"]: m for m in mem}
     nid = lambda i: "N" + re.sub(r"\W", "_", i)
+    gen = lambda m: int(m["世代"]) if str(m.get("世代", "")).lstrip("-").isdigit() else None
+    shenfen = {}
     for m in mem:
-        label = m["姓名"] + (f"<br/>第{m['世代']}代" if str(m.get("世代", "")).isdigit() else "")
-        lines.append(f'  {nid(m["id"])}["{label}"]')
-    ids = {m["id"] for m in mem}
-    linked = {r.get("对象") for m in mem for r in (m.get("其他关系") or [])}
+        p = pf.get(m["id"])
+        if p:
+            try:
+                shenfen[m["id"]] = load_meta(p).get("身份")
+            except Exception:
+                pass
+    lines = ["```mermaid", "graph TD", "  classDef gen fill:none,stroke:none,color:#999",
+             "  classDef di fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#7c2d12,font-weight:bold",
+             "  classDef wei fill:#f3f4f6,stroke:#bbb,color:#888"]
+    gens = sorted({gen(m) for m in mem if gen(m) is not None})
+    for g in gens:
+        lines.append(f'  G{g}["第{g}代"]:::gen')
+    for g1, g2 in zip(gens, gens[1:]):
+        lines.append(f"  G{g1} ~~~ G{g2}")
+    edges, di, wei = [], [], []
     for m in mem:
-        if m.get("父") in ids:
-            lines.append(f'  {nid(m["父"])} --> {nid(m["id"])}')
-        elif m.get("母") in ids:
-            lines.append(f'  {nid(m["母"])} --> {nid(m["id"])}')
-        elif m["id"] not in linked:
-            lines.append(f'  {root} -.-> {nid(m["id"])}')
+        extra = []
         for r in m.get("其他关系") or []:
-            if r.get("对象") in ids:
-                lines.append(f'  {nid(m["id"])} -. {r["关系"]} .-> {nid(r["对象"])}')
+            o = ids.get(r.get("对象"))
+            if not o:
+                continue
+            if r["关系"] in SAME_GEN or (gen(m) is not None and gen(m) == gen(o)):
+                extra.append(f'{r["关系"]}：{o["姓名"]}')
+            else:
+                edges.append(f'  {nid(m["id"])} -. {r["关系"]} .-> {nid(o["id"])}')
+        label = m["姓名"] + "".join(f"<br/><small>{x}</small>" for x in extra)
+        lines.append(f'  {nid(m["id"])}["{label}"]')
+        if shenfen.get(m["id"]) == "帝王":
+            di.append(nid(m["id"]))
+        elif m["id"] not in pf:
+            wei.append(nid(m["id"]))
+        g = gen(m)
+        # 无父母的配偶、兄弟：以对方之父为不可见锚点，使其靠近对方；否则挂在世代标尺上
+        anchor = None
+        if not (m.get("父") in ids or m.get("母") in ids):
+            for r in m.get("其他关系") or []:
+                o = ids.get(r.get("对象"))
+                if o and gen(o) == g and (o.get("父") in ids or o.get("母") in ids):
+                    anchor = o.get("父") if o.get("父") in ids else o.get("母")
+                    break
+        if anchor:
+            lines.append(f"  {nid(anchor)} ~~~ {nid(m['id'])}")
+        elif g is not None and g - 1 in gens:
+            lines.append(f"  G{g - 1} ~~~ {nid(m['id'])}")
+        if m.get("父") in ids:
+            edges.append(f'  {nid(m["父"])} --> {nid(m["id"])}')
+        elif m.get("母") in ids:
+            edges.append(f'  {nid(m["母"])} --> {nid(m["id"])}')
+    lines += edges
+    if di:
+        lines.append("  class " + ",".join(di) + " di")
+    if wei:
+        lines.append("  class " + ",".join(wei) + " wei")
     lines.append("```")
+    note = "图例：金色为帝王；灰色为尚未立传；同一水平线为同一世代；夫妻、兄弟关系写在名字下方；虚线为世数未定的关系。"
     table = ["| 世代 | 成员 | 关系 |", "|---|---|---|"]
-    for m in sorted(mem, key=lambda m: (not str(m.get("世代", "")).isdigit(), str(m.get("世代", "")).zfill(3))):
+    for m in sorted(mem, key=lambda m: (gen(m) is None, gen(m) or 0)):
         p = pf.get(m["id"])
         name = f"[{m['姓名']}]({rel(path, p)})" if p else f"{m['姓名']}（未立传）"
+        if shenfen.get(m["id"]) == "帝王":
+            name = f"**{name}**"
         table.append(f"| {m.get('世代', '')} | {name} | {m.get('关系', '')} |")
-    return "\n".join([BEGIN, "", "## 世系图", ""] + lines + ["", "## 成员", ""] + table + ["", END]) + "\n"
+    return "\n".join([BEGIN, "", "## 世系图", ""] + lines + ["", note, "", "## 成员", ""] + table + ["", END]) + "\n"
 
 
 def insert_block(body: str, block: str):
