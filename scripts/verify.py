@@ -164,6 +164,40 @@ def verify_file(path):
     return errs
 
 
+def duijiao_flags():
+    """{(书, 卷, 段): [对校差异]}，来自 docs/对校/<书>.md 明细"""
+    out = {}
+    for f in (ROOT / "docs" / "对校").glob("*.md"):
+        if f.stem == "README":
+            continue
+        for ln in f.read_text(encoding="utf-8").splitlines():
+            c = [x.strip() for x in ln.split("|")]
+            if len(c) >= 6 and c[3] in ("主缺", "主多") and c[2].isdigit():
+                out.setdefault((f.stem, c[1], int(c[2])), []).append(f"{c[3]}：{c[4][:30]}")
+    return out
+
+
+def duijiao_warnings(files):
+    flags = duijiao_flags()
+    warns = []
+    for f in files:
+        body = f.read_text(encoding="utf-8").split("---\n", 2)[2]
+        for line in body.splitlines():
+            r = parse_line(line)
+            if not r:
+                continue
+            try:
+                _, m = resolve(r[0])
+            except RefError:
+                continue
+            pn = m["para"]
+            lo, hi = pn if isinstance(pn, tuple) else (pn, pn)
+            for k in range(lo, hi + 1):
+                for x in flags.get((m["name"], m["juan"], k), []):
+                    warns.append(f"{f.name}: 引文 {m['name']}·{m['juan']}·{k} 所在段对校有差异（{x}），请核对 docs/对校/{m['name']}.md")
+    return warns
+
+
 def main(args):
     targets = [Path(a) for a in args] or [ROOT / "人物", ROOT / "家族"]
     files = []
@@ -173,7 +207,10 @@ def main(args):
         elif t.exists():
             files.append(t)
     errs = [e for f in files for e in verify_file(f)]
-    print("\n".join(errs + [f"校验 {len(files)} 个文件，错误 {len(errs)} 处"]))
+    warns = duijiao_warnings(files)
+    for w in warns:
+        print("警告 " + w)
+    print("\n".join(errs + [f"校验 {len(files)} 个文件，错误 {len(errs)} 处，对校警告 {len(warns)} 条"]))
     return 1 if errs else 0
 
 

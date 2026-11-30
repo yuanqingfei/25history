@@ -23,6 +23,38 @@ wiki() { # $1=维基书名 $2=书名 [$3=卷范围]
   python3 -I scripts/import_wikisource.py "$1" "$2" ${3:+--only $3}
 }
 
+beixuan() { # $1=书名 $2=备选底本说明（wenku:仓库 / daizhige:书名 / kanripo:KR编号）→ sources/_备/<书名>/
+  IFS=: read -r kind arg <<< "$2"
+  case "$kind" in
+    wenku)
+      [ -d ".cache/$arg/.git" ] || git clone -q --depth 1 "https://github.com/wenku/$arg" ".cache/$arg"
+      rm -rf "sources/_备/$1"; mkdir -p "sources/_备/$1"; cp .cache/"$arg"/zh-tw/[0-9]*.md "sources/_备/$1/"
+      echo "$1：备选（wenku）$(ls sources/_备/$1 | wc -l) 卷" ;;
+    daizhige)
+      D=.cache/daizhige
+      if [ ! -d "$D/.git" ]; then
+        git clone -q --depth 1 --filter=blob:none --sparse https://github.com/garychowcmu/daizhigev20 "$D"
+        git -C "$D" sparse-checkout set --no-cone "/README.md"
+      fi
+      git -C "$D" sparse-checkout add "/史藏/正史/$arg.txt"
+      rm -rf "sources/_备/$1"; mkdir -p "sources/_备/$1"      # 对校按全文定位，不需分卷：整书一个文件
+      { echo "# $arg（殆知阁）"; echo; cat "$D/史藏/正史/$arg.txt"; } > "sources/_备/$1/001.md"
+      echo "$1：备选（殆知阁，整书）" ;;
+    kanripo)
+      [ -d ".cache/$arg/.git" ] || git clone -q --depth 1 "https://github.com/kanripo/$arg" ".cache/$arg"
+      python3 -I scripts/import_kanripo.py ".cache/$arg" "$1" ;;
+  esac
+}
+
+if [ "${1:-}" = "备选" ]; then          # scripts/fetch_sources.sh 备选 [书名...]：获取备选底本供对校
+  shift
+  if [ $# -eq 0 ]; then mapfile -t BOOKS < <(grep -v '^#' scripts/dibens.tsv | cut -f1); else BOOKS=("$@"); fi
+  for b in "${BOOKS[@]}"; do
+    spec=$(grep -P "^$b\t" scripts/dibens.tsv | cut -f4); [ -n "$spec" ] && beixuan "$b" "$spec"
+  done
+  exit 0
+fi
+
 if [ $# -eq 0 ]; then mapfile -t BOOKS < scripts/used_books.txt
 elif [ "$1" = "全部" ]; then mapfile -t BOOKS < <(grep -v '^#' scripts/dibens.tsv | cut -f1)
 else BOOKS=("$@"); fi
@@ -41,4 +73,5 @@ for b in "${BOOKS[@]}"; do
     IFS=: read -r _ w rng <<< "$tables"; python3 -I scripts/import_tables.py "$b" "$w" "$rng"
   fi
   python3 -I scripts/jianti.py "$b"     # 转简体；繁体保留在 sources/_繁/
+  python3 -I scripts/apply_jiaokan_jian.py "$b"
 done

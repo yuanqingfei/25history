@@ -52,6 +52,26 @@ def text_of(el, page):
     return "".join(out)
 
 
+TITLE_NOTE = re.compile(r"^(.{2,30}?第[一二三四五六七八九十百]+[上中下]?)(集解|索隱|正義|師古曰|臣瓚曰)")
+JIAOKAN_PARA = re.compile(r"^[〇一二三四五六七八九十百零\d]{1,4}頁[〇一二三四五六七八九十\d]{1,3}行")
+
+
+def clean_tls(paras, pages):
+    """TLS 正文中混入的非正文：
+    - 篇名段后接的注文（史记三家注“集解/索隐/正义”、汉书“师古曰”等）：只留篇名；
+    - 点校本校勘记段（以“××页××行”开头）：删去。"""
+    out, pg = [], []
+    for k, (p, g) in enumerate(zip(paras, pages)):
+        if JIAOKAN_PARA.match(p):
+            continue
+        if k == 0:
+            m = TITLE_NOTE.match(p)
+            if m:
+                p = m[1]
+        out.append(p); pg.append(g)
+    return out, pg
+
+
 def apply_jiaokan(book, out):
     """按 scripts/jiaokan.tsv 修补底本。"""
     name = book.split("/")[-1]
@@ -99,6 +119,7 @@ def main(xml, book):
                 pages.append(start or page[1] or "")
         m = JUAN.search(htxt) or (JUAN.search(paras[0]) if paras and len(paras[0]) < 20 else None)
         label = (f"{cn2int(m[1]):03d}{m[2]}" if m else f"x{div.get('n')}")
+        paras, pages = clean_tls(paras, pages)
         title = paras[0] if paras and len(paras[0]) < 30 else htxt
         f = out / f"{label}.md"
         if f.exists():  # 同一卷号出现两次（附录等），追加
