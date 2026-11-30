@@ -84,7 +84,9 @@ def family_block(path: Path, meta, pf=None, names=None):
     lines = ["```mermaid", "graph TD", "  classDef gen fill:none,stroke:none,color:#999",
              "  classDef di fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#7c2d12,font-weight:bold",
              "  classDef wei fill:#f3f4f6,stroke:#bbb,color:#888"]
-    gens = sorted({gen(m) for m in mem if gen(m) is not None})
+    known = [gen(m) for m in mem if gen(m) is not None]
+    # 标尺连续：中间没有成员的世代也要占一层，否则“玄孙”等跨代关系会被压扁，无父母的配偶也找不到锚点
+    gens = list(range(min(known), max(known) + 1)) if known else []
     for g in gens:
         lines.append(f'  G{g}["第{g}代"]:::gen')
     for g1, g2 in zip(gens, gens[1:]):
@@ -134,7 +136,7 @@ def family_block(path: Path, meta, pf=None, names=None):
     if wei:
         lines.append("  class " + ",".join(wei) + " wei")
     lines.append("```")
-    note = "图例：金色为帝王；灰色为尚未立传；同一水平线为同一世代；夫妻、兄弟关系写在名字下方；虚线为世数未定的关系。"
+    note = "图例：金色为帝王；灰色为尚未立传；同一水平线为同一世代；名字下方的小字“称谓：某人”表示某人是本人的该称谓（如“夫：大业”即大业是其夫，“高祖：若木”即若木是其高祖）；虚线为世数未定或隔代的关系。"
     table = ["| 世代 | 成员 | 关系 |", "|---|---|---|"]
     for m in sorted(mem, key=lambda m: (gen(m) is None, gen(m) or 0)):
         p = pf.get(m["id"])
