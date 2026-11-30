@@ -1,0 +1,99 @@
+"""立传辅助：按“规格”生成人物文件（YAML 头 + 正文定位符），供逐人立传时调用。
+
+规格中的引文用 S(书, 卷, 段, 起始字串[, 结束字串]) 生成：取起始字串所在整句（到结束字串所在句为止）。
+全史扫描结果由 scan.py 计算后写入 YAML。写完后统一运行 reanchor.py / verify.py。
+
+用法（在 Python 中）：
+    from lizhuan import S, P, write_person
+    write_person("史记", dict(id=..., 姓名=..., ...), main=[S(...)], houshi=[...], pingping=[...], huxian=[...])
+"""
+import re, sys
+from pathlib import Path
+import yaml
+sys.path.insert(0, str(Path(__file__).parent))
+from corpus import ROOT, juan_paras
+from scan import sentence, scan
+
+ORDER = ["id", "姓名", "无名", "别称", "籍贯", "时代", "生卒", "身份", "类传", "品评", "品评依据类型", "推断理由", "备注",
+         "出现卷", "已查", "检索词", "检索排除", "全史扫描", "异文", "消歧", "待补", "校对状态"]
+
+
+class _D(yaml.SafeDumper):
+    pass
+
+
+_D.add_representer(list, lambda d, x: d.represent_sequence(
+    "tag:yaml.org,2002:seq", x, flow_style=all(isinstance(i, (int, str)) and len(str(i)) < 12 for i in x)))
+
+
+def S(b, j, pn, k1, k2=None):
+    """起始字串所在整句（至结束字串所在句）的定位符"""
+    paras = juan_paras(b, j)
+    p = paras[pn - 1]
+    i = p.find(k1)
+    assert i >= 0, (b, j, pn, k1)
+    a, e = sentence(p, i, i + len(k1))
+    if k2:
+        i2 = p.find(k2, i)
+        assert i2 >= 0, (b, j, pn, k2)
+        _, e = sentence(p, i2, i2 + len(k2))
+    s = p[a:e]
+    while s and s[0] in "”’":
+        s = s[1:]
+    return f"{b}·{j}·{pn}｜{s}"
+
+
+def P(b, j, pn):
+    """整段"""
+    return f"{b}·{j}·{pn}｜{juan_paras(b, j)[pn - 1]}"
+
+
+def juans_of(locs):
+    out = {}
+    for l in locs:
+        b, j = l.split("·")[:2]
+        out.setdefault(b, [])
+        if j not in out[b]:
+            out[b].append(j)
+    return out
+
+
+def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan_note="无"):
+    meta = dict(meta)
+    meta.setdefault("生卒", {"生": None, "卒": None})
+    meta.setdefault("校对状态", "据 TLS 中华书局点校本（简体工作文本）；已对校")
+    meta["出现卷"] = juans_of(list(main) + list(houshi) + list(huxian) + list(pingping))
+    meta["已查"] = [first_book, "汉书", "全史"] if first_book == "史记" else [first_book, "全史"]
+    path = ROOT / "人物" / first_book / f"{meta['姓名'] if not meta.get('文件名') else meta.pop('文件名')}.md"
+    body = [f"# {meta['姓名']}传", ""] + [f"> {l}\n" for l in main]
+    if houshi:
+        body += ["## 后世", ""] + [f"> {l}\n" for l in houshi]
+    if pingping:
+        body += ["## 品评依据", ""] + [f"- {l}" for l in pingping] + [""]
+    if huxian:
+        body += ["## 互见", ""] + [f"- {l}" for l in huxian] + [""]
+    head = {k: meta[k] for k in ORDER if k in meta} | {k: v for k, v in meta.items() if k not in ORDER}
+    path.write_text("---\n" + yaml.dump(head, Dumper=_D, allow_unicode=True, sort_keys=False, width=1000)
+                    + "---\n" + "\n".join(body) + "\n", encoding="utf-8")
+    # 全史扫描
+    books, hits, dropped = scan(path)
+    head["全史扫描"] = {"范围": f"{books[0]}—{books[-1]}（{len(books)}部）" if books else "无",
+                    "命中": len(hits) + dropped, "收入后世": len([h for h in houshi if h.split('·')[0] not in ("史记", "汉书")]),
+                    "排除": scan_note}
+    head = {k: head[k] for k in ORDER if k in head} | {k: v for k, v in head.items() if k not in ORDER}
+    path.write_text("---\n" + yaml.dump(head, Dumper=_D, allow_unicode=True, sort_keys=False, width=1000)
+                    + "---\n" + "\n".join(body) + "\n", encoding="utf-8")
+    return path
+
+
+def mark_built(roster_file, ids):
+    """在人物表中把已立传者标为“已立传”并填文件名"""
+    f = ROOT / "人物" / roster_file
+    lines = f.read_text(encoding="utf-8").splitlines()
+    out = [lines[0]]
+    for ln in lines[1:]:
+        c = ln.split("\t") + [""] * 6
+        if c[0] in ids:
+            c[4] = "已立传"; c[5] = ids[c[0]]
+        out.append("\t".join(c[:6]))
+    f.write_text("\n".join(out) + "\n", encoding="utf-8")
