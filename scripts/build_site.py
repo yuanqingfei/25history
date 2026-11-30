@@ -115,6 +115,9 @@ table.list{border-collapse:collapse;width:100%;font-size:15px;background:var(--c
 table.list td,table.list th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 #search{margin:18px 0 26px}
 .mermaid{background:#fff;padding:12px;border:1px solid var(--line)}
+.tw{overflow-x:auto;margin:0 0 16px}table.biao{border-collapse:collapse;font-size:14px;line-height:1.6;background:#fff}
+table.biao td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;min-width:3em}
+table.biao tr:target td{background:#fff3d6}table.biao td.pn{color:#aaa;font-size:12px;min-width:2em}
 footer{color:var(--muted);font-size:13px;text-align:center;padding:30px}
 """
 
@@ -249,11 +252,22 @@ def build_yuanwen(people, fams):
         title = juan_title(book, juan)
         b = [f'<article data-pagefind-body><h1>{E(book)}·卷{E(juan)}</h1><p class="sub">{E(title)}</p>',
              f'<span hidden data-pagefind-filter="类型">原文</span><span hidden data-pagefind-meta="title">{E(book)}·卷{E(juan)} {E(title)}</span>']
+        in_table = False
         for k, p in enumerate(paras, 1):
             who = cites.get((book, juan, k))
             c = ('<div class="cites" data-pagefind-ignore>涉及：' + "、".join(f'<a href="../../p/{E(i)}.html">{E(nm)}</a>' for i, nm in who) + "</div>") if who else ""
+            if "｜" in p:                       # 表格行：每段一行，单元格以“｜”分隔
+                if not in_table:
+                    b.append('<div class="tw"><table class="biao">'); in_table = True
+                cells = "".join(f"<td>{E(x)}</td>" for x in p.split("｜"))
+                b.append(f'<tr id="p{k}"><td class="pn">{k}</td>{cells}</tr>' + (f'<tr><td></td><td colspan=20>{c}</td></tr>' if c else ""))
+                continue
+            if in_table:
+                b.append("</table></div>"); in_table = False
             pg = f'<span class="pg">中华本页 {E(pages[k])}</span>' if pages.get(k) else ""
             b.append(f'<div class="para" id="p{k}"><span class="pn">〔{k}〕</span>{pg}{E(p)}{c}</div>')
+        if in_table:
+            b.append("</table></div>")
         b.append("</article>")
         d = OUT / "y" / book
         d.mkdir(parents=True, exist_ok=True)

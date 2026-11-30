@@ -29,13 +29,16 @@ else BOOKS=("$@"); fi
 
 for b in "${BOOKS[@]}"; do
   line=$(grep -P "^$b\t" scripts/dibens.tsv)
-  main=$(echo "$line" | cut -f2); extra=$(echo "$line" | cut -f3)
+  main=$(echo "$line" | cut -f2); extra=$(echo "$line" | cut -f3); tables=$(echo "$line" | cut -f5)
   case "$main" in
     TLS:*) tls "${main#TLS:}" "$b" ;;
     维基文库:*) wiki "${main#维基文库:}" "$b" ;;
   esac
   if [ -n "$extra" ]; then
     IFS=: read -r _ w rng <<< "$extra"; wiki "$w" "$b" "$rng"
+  fi
+  if [ -n "$tables" ]; then
+    IFS=: read -r _ w rng <<< "$tables"; python3 -I scripts/import_tables.py "$b" "$w" "$rng"
   fi
   python3 -I scripts/jianti.py "$b"     # 转简体；繁体保留在 sources/_繁/
 done

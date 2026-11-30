@@ -30,6 +30,7 @@ scripts/reanchor.py             规范化引文：独用写原文、共享写定
 scripts/index.py                生成段落→人物反向索引
 scripts/build_yuanwen.py        生成 原文/
 scripts/import_tls.py           导入 TLS 底本
+scripts/import_tables.py        从维基文库补入 TLS 缺失的表格
 scripts/migrate.py              更换底本后迁移定位符
 scripts/jiaokan.tsv             底本校勘记
 scripts/neighbors.tsv           每部书必查的相邻史书
