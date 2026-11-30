@@ -31,6 +31,9 @@ scripts/index.py                生成段落→人物反向索引
 scripts/build_yuanwen.py        生成 原文/
 scripts/import_tls.py           导入 TLS 底本
 scripts/import_tables.py        从维基文库补入 TLS 缺失的表格
+scripts/duijiao.py              对校：主底本与备选底本逐卷比对（结果在 docs/对校/）
+scripts/bulou.py                据对校结果从备选本生成补漏候选
+scripts/jiaokan_jian.tsv        简体阶段校勘记
 scripts/migrate.py              更换底本后迁移定位符
 scripts/jiaokan.tsv             底本校勘记
 scripts/neighbors.tsv           每部书必查的相邻史书

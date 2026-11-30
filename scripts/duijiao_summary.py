@@ -39,6 +39,8 @@ txt = f"""# 对校总览
 | TLS 混入点校本校勘记段（汉书） | `import_tls.py` 规则删除 |
 | TLS 汉书卷6第64—87段为《明史》文字，武帝纪元朔至元鼎纪事缺失 | `scripts/jiaokan_jian.tsv` 据殆知阁本替换 |
 | TLS 汉书卷100上“当秦之末……”误入颜注 | `scripts/jiaokan.tsv` 据 TLS 注文移回 |
+| TLS 旧五代史正文混入清人辑佚的案语、粘签、出处（半角括号内，4281 处） | `import_tls.py` 规则删除（只对旧五代史） |
+| TLS 汉书卷22礼乐志郊祀歌等歌辞、卷30艺文志六略书目大段误入注文而丢失 | `scripts/bulou.py` 据殆知阁本补入 62 条（`jiaokan_jian.tsv`），补后两卷与备选本基本一致 |
 
 ## 各书统计
 

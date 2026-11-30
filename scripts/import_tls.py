@@ -56,6 +56,20 @@ TITLE_NOTE = re.compile(r"^(.{2,30}?第[一二三四五六七八九十百]+[上�
 JIAOKAN_PARA = re.compile(r"^[〇一二三四五六七八九十百零\d]{1,4}頁[〇一二三四五六七八九十\d]{1,3}行")
 
 
+def strip_jiyi(paras, pages):
+    """旧五代史（清人辑本）：半角圆括号中是辑佚者的案语、粘签和出处（永乐大典卷××、册府元龟卷××等），
+    不是薛居正原文，全部去掉。去掉后成为空段的，连同页码一起删去。"""
+    out, pg = [], []
+    for p, g in zip(paras, pages):
+        prev = None
+        while prev != p:
+            prev, p = p, re.sub(r"\([^()]*\)", "", p)
+        p = p.strip()
+        if p:
+            out.append(p); pg.append(g)
+    return out, pg
+
+
 def clean_tls(paras, pages):
     """TLS 正文中混入的非正文：
     - 篇名段后接的注文（史记三家注“集解/索隐/正义”、汉书“师古曰”等）：只留篇名；
@@ -119,6 +133,8 @@ def main(xml, book):
                 pages.append(start or page[1] or "")
         m = JUAN.search(htxt) or (JUAN.search(paras[0]) if paras and len(paras[0]) < 20 else None)
         label = (f"{cn2int(m[1]):03d}{m[2]}" if m else f"x{div.get('n')}")
+        if book.split("/")[-1] == "旧五代史":
+            paras, pages = strip_jiyi(paras, pages)
         paras, pages = clean_tls(paras, pages)
         title = paras[0] if paras and len(paras[0]) < 30 else htxt
         f = out / f"{label}.md"
