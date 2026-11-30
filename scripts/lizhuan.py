@@ -64,8 +64,22 @@ def juans_of(locs):
     return out
 
 
+# 学说推演而非史实记载的段落：只入互见，不入正文（见编写规范 3c）
+#   汉书律历志《世经》以五德相生排列古帝（汉书·21下·172—183）
+def is_theory(loc):
+    b, j, pn = loc.split("｜")[0].split("·")[:3]
+    try:
+        n = int(pn.split("-")[0])
+    except ValueError:
+        return False
+    return b == "汉书" and j == "21下" and 172 <= n <= 183
+
+
 def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan_note="无"):
     meta = dict(meta)
+    moved = [l for l in main if is_theory(l)]
+    main = [l for l in main if not is_theory(l)]
+    huxian = moved + [l for l in huxian if l not in moved]
     meta.setdefault("生卒", {"生": None, "卒": None})
     meta.setdefault("校对状态", "据 TLS 中华书局点校本（简体工作文本）；已对校")
     meta["出现卷"] = juans_of(list(main) + list(houshi) + list(huxian) + list(pingping))
