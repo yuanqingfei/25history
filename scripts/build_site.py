@@ -103,7 +103,7 @@ ul.plain{padding-left:1.2em}ul.plain li{margin:4px 0}
 details{margin:6px 0;font-size:14px;color:#555}summary{cursor:pointer}
 .note{font-size:14px;color:#555;background:#f3eee4;padding:8px 12px;border-radius:4px;margin:6px 0}
 .tag{display:inline-block;padding:0 8px;border-radius:10px;font-size:13px;background:#efe6d8;margin-right:4px}
-.tag.君子{background:#dfeedd}.tag.小人{background:#f6e2c9}.tag.恶贼{background:#f3d0cb}
+.tag.圣人{background:#f5e6a8}.tag.君子{background:#dfeedd}.tag.小人{background:#f6e2c9}.tag.恶贼{background:#f3d0cb}
 .para{margin:0 0 14px;padding:8px 12px;background:var(--card);border:1px solid transparent}
 .para:target{border-color:var(--accent);background:#fff8e8}
 .pn{font-size:13px;color:var(--muted);margin-right:6px}.pg{font-size:12px;color:#aaa;margin-right:6px}
@@ -304,7 +304,7 @@ def build_lists(people, fams, names):
                   for pid, m in sorted(g[k], key=lambda x: x[0])]
             b.append("</div>")
         (OUT / "list" / fname).write_text(page(title, "\n".join(b), 1, index=False), encoding="utf-8")
-    grouped("品评", ["君子", "普通", "小人", "恶贼"], "pingping.html", "按品评")
+    grouped("品评", ["圣人", "君子", "普通", "小人", "恶贼"], "pingping.html", "按品评")
     grouped("身份", ["帝王", "国王", "后妃", "宗室", "臣属", "将领", "士民", "妇女", "四夷", "方外", "其他"], "shenfen.html", "按身份")
     b = ["<h1>家族</h1><div class=grid>"] + [f'<div class=card><a href="../f/{E(fp.stem)}.html">{E(fp.stem)}</a>'
          f'<br><span class=sub>{len(m.get("成员") or [])} 人</span></div>' for fp, m, _ in fams] + ["</div>"]
@@ -329,7 +329,7 @@ many_results:"找到 [COUNT] 条结果",one_result:"找到 1 条结果",filters_
 def build_about():
     body = f"""<h1>说明</h1>
 <h2>原则</h2><ul class=plain><li>传记正文只用二十五史原文，由程序逐字核对底本；AI 只负责找、选、排，不负责写。</li>
-<li>品评按修史者当时的价值观：类传归属优先，其次史臣论赞、史家叙评、书中人物评语，最后才是本项目据言行所作推断（必附理由）。</li>
+<li>品评分圣人、君子、普通、小人、恶贼五类，按修史者当时的价值观：类传归属优先，其次史臣论赞、史家叙评、书中人物评语，最后才是本项目据言行所作推断（必附理由）。“圣人”必须有史书明文（如《汉书·古今人表》列为“上上·圣人”者），不作推断。</li>
 <li>生卒以公元纪年；推算而不确定者加“？”，并说明依据。秦及汉初以十月为岁首。</li>
 <li>人物编号永久不变，网址可放心引用。</li></ul>
 <h2>底本</h2><p>多数史书用 TLS（Thesaurus Linguae Sericae）据中华书局点校本整理的文本；周书、宋史、明史、清史稿及若干缺卷用维基文库。均为繁体，自动转为简体工作文本。授权 CC BY-SA 4.0。详见仓库
