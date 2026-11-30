@@ -53,7 +53,7 @@ def process(path: Path, cm, ctx):
     path.write_text("---\n" + "\n".join(hl) + "---\n" + body, encoding="utf-8")
 
 
-HX_ITEM = re.compile(r"^-\s*(?:\[(?P<loc>[^\]]+)\]\([^)]*\)|(?P<text>.+)〔\[(?P<ref>[^\]｜]+)\]\([^)]*\)〕|(?P<plain>\S.*))\s*$")
+HX_ITEM = re.compile(r"^-\s*(?:\[(?P<loc>[^\]｜]+(?:｜.+)?)\]\(\.\./[^)]*\)|(?P<text>.+)〔\[(?P<ref>[^\]｜]+)\]\([^)]*\)〕|(?P<plain>\S.*))\s*$")
 LIST_SECTIONS = ["品评依据", "互见"]          # 正文末尾的列表节，按此顺序排列
 
 

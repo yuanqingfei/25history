@@ -37,10 +37,16 @@ def S(b, j, pn, k1, k2=None):
         i2 = p.find(k2, i)
         assert i2 >= 0, (b, j, pn, k2)
         _, e = sentence(p, i2, i2 + len(k2))
-    s = p[a:e]
+    s, ps = p[a:e], str(pn)
+    if e == len(p) and p[-1] not in "。！？﹖”’）" and pn < len(paras):   # 底本误断段：接到下一段句末
+        nxt = paras[pn]
+        k = min([x for x in (nxt.find(c) for c in "。！？﹖") if x >= 0] or [len(nxt) - 1])
+        while k + 1 < len(nxt) and nxt[k + 1] in "”’）":
+            k += 1
+        s, ps = s + nxt[:k + 1], f"{pn}-{pn + 1}"
     while s and s[0] in "”’":
         s = s[1:]
-    return f"{b}·{j}·{pn}｜{s}"
+    return f"{b}·{j}·{ps}｜{s}"
 
 
 def P(b, j, pn):
