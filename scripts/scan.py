@@ -13,8 +13,8 @@ SENT = re.compile(r"[^。！？]*[。！？”’]*")
 
 
 def sentence(p, i, j):
-    a = max(p.rfind("。", 0, i), p.rfind("！", 0, i), p.rfind("？", 0, i)) + 1
-    ends = [k for k in (p.find("。", j), p.find("！", j), p.find("？", j)) if k >= 0]
+    a = max(p.rfind(c, 0, i) for c in "。！？﹖") + 1
+    ends = [k for k in (p.find(c, j) for c in "。！？﹖") if k >= 0]
     b = (min(ends) + 1) if ends else len(p)
     while b < len(p) and p[b] in "”’）":
         b += 1
