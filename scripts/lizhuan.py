@@ -98,6 +98,8 @@ def mark_built(roster_file, ids):
     lines = f.read_text(encoding="utf-8").splitlines()
     out = [lines[0]]
     for ln in lines[1:]:
+        if ln.startswith("#") or not ln.strip():
+            out.append(ln); continue
         c = ln.split("\t") + [""] * 6
         if c[0] in ids:
             c[4] = "已立传"; c[5] = ids[c[0]]

@@ -32,6 +32,8 @@ def roster():
     out = {}
     for t in (ROOT / "人物").rglob("_*人物表.tsv"):
         for ln in t.read_text(encoding="utf-8").splitlines()[1:]:
+            if ln.startswith("#") or "\t" not in ln:
+                continue
             c = ln.split("\t"); out[c[0]] = c[1]
     return out
 

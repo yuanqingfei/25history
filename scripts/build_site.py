@@ -285,6 +285,8 @@ def build_lists(people, fams, names):
         lines = t.read_text(encoding="utf-8").splitlines()
         rows.append(f'<tr><th colspan=4>{E(t.parent.name)}·{E(t.stem.lstrip("_"))}</th></tr>')
         for ln in lines[1:]:
+            if ln.startswith("#") or "\t" not in ln:
+                continue
             c = ln.split("\t") + [""] * 6
             nm = f'<a href="../p/{E(c[0])}.html">{E(c[1])}</a>' if c[0] in built else E(c[1])
             rows.append(f"<tr><td>{E(c[0])}</td><td>{nm}</td><td>{E(c[2])}</td><td>{E(c[3])}</td></tr>")
