@@ -5,7 +5,8 @@
   p/<编号>.html             人物传
   f/<家族>.html             家族（世系图）
   y/<书>/<卷>.html          原文（每段带锚点 #pN，列出引用此段的人物）
-  list/*.html               人物总表、按品评、按身份、按书
+  list/index.html           人物（按书卷、品评、身份、时代筛选；数据 list/people.json）
+  list/*.html               家族、待裁定
   about.html                说明
 
 用法: python3 scripts/build_site.py   （需要 sources/ 中有被引用到的书，见 scripts/needed_books.py）
@@ -125,14 +126,25 @@ table.biao tr:target td{background:#fff3d6}table.biao td.pn{color:#aaa;font-size
 .cd select{font-size:14px;margin-left:8px}.cd.done{border-color:var(--accent);background:#fff8e8}
 #cdbar{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--accent);padding:8px 12px;margin-top:20px}
 #cdbar textarea{width:100%;height:5.5em;font-size:14px}
+#pf{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:10px 0 6px}
+#pf .row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0;font-size:15px}
+#pf input[type=search]{width:100%;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:4px}
+#pf select{font-size:14px;max-width:16em}#pf .lab{color:var(--muted);min-width:2.5em}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:0 9px;font-size:14px;cursor:pointer;background:#fff;user-select:none;margin:2px 0}
+.chip i{font-style:normal;color:var(--muted);font-size:12px;margin-left:3px}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}.chip.on i{color:#f3d9d0}
+.chip.zero{opacity:.4}
+table.pl td{vertical-align:top;padding:4px 8px;line-height:1.5}table.pl{font-size:15px}table.pl td.nm small{color:var(--muted);display:block;font-size:13px;line-height:1.4}
+table.pl tr.gh td{background:#f3eee4;font-weight:600;font-size:15px}table.pl tr.wl td{color:#999}
+#more{font-size:15px;padding:4px 16px}
+table.pl td:not(.nm){white-space:nowrap}
+@media(max-width:640px){table.pl th:nth-child(2),table.pl td:nth-child(2),table.pl th:nth-child(5),table.pl td:nth-child(5),table.pl th:nth-child(6),table.pl td:nth-child(6){display:none}}
 footer{color:var(--muted);font-size:13px;text-align:center;padding:30px}
 """
 
 
 def page(title, body, depth=0, search=True, extra_head="", index=True):
     r = "../" * depth
-    nav = (f'<a href="{r}index.html">搜索</a><a href="{r}list/all.html">人物总表</a>'
-           f'<a href="{r}list/pingping.html">按品评</a><a href="{r}list/shenfen.html">按身份</a>'
+    nav = (f'<a href="{r}index.html">搜索</a><a href="{r}list/index.html">人物</a>'
            f'<a href="{r}list/families.html">家族</a><a href="{r}list/caiding.html">待裁定</a><a href="{r}about.html">说明</a>')
     body_attr = "" if index else " data-pagefind-ignore=\"all\""
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -291,37 +303,67 @@ def build_yuanwen(people, fams):
 
 
 # ───────────── 列表页与首页 ─────────────
+BOOKS = {l.split("\t")[0]: l.split("\t")[1] for l in (ROOT / "scripts" / "books.tsv").read_text(encoding="utf-8").splitlines()
+         if l and not l.startswith("#")}
+
+
+def id_loc(pid):
+    """SJ006-001 → ("史记", "6")"""
+    m = re.match(r"([A-Z]+)(\d{3})", pid)
+    return (BOOKS.get(m[1], m[1]), str(int(m[2]))) if m else ("", "")
+
+
+def year_of(d):
+    m = re.search(r"(前)?(\d+)年", str((d or {}).get("公元", "")))
+    return (-int(m[2]) if m[1] else int(m[2])) if m else None
+
+
 def build_lists(people, fams, names):
     built = set(people)
-    # 人物总表：各卷人物表
     rows = []
+    for pid, (path, meta, _) in people.items():
+        sz = meta.get("生卒") or {}
+        book, juan = id_loc(pid)
+        rows.append([pid, meta["姓名"], "、".join(meta.get("别称") or []), meta.get("时代", ""), meta.get("身份", ""), meta.get("品评", ""),
+                     meta.get("品评依据类型", ""), book, juan, (sz.get("生") or {}).get("公元", "") if sz.get("生") else "",
+                     (sz.get("卒") or {}).get("公元", "") if sz.get("卒") else "", year_of(sz.get("卒")) if sz.get("卒") else None, 1, ""])
+    seen = set(built)
     for t in sorted((ROOT / "人物").rglob("_*人物表.tsv")):
-        lines = t.read_text(encoding="utf-8").splitlines()
-        rows.append(f'<tr><th colspan=4>{E(t.parent.name)}·{E(t.stem.lstrip("_"))}</th></tr>')
-        for ln in lines[1:]:
+        for ln in t.read_text(encoding="utf-8").splitlines()[1:]:
             if ln.startswith("#") or "\t" not in ln:
                 continue
-            c = ln.split("\t") + [""] * 6
-            nm = f'<a href="../p/{E(c[0])}.html">{E(c[1])}</a>' if c[0] in built else E(c[1])
-            rows.append(f"<tr><td>{E(c[0])}</td><td>{nm}</td><td>{E(c[2])}</td><td>{E(c[3])}</td></tr>")
-    body = (f"<h1>人物总表</h1><p class=sub>已立传 {len(built)} 人；名单中带链接者为已立传。</p>"
-            "<table class=list><tr><th>编号</th><th>姓名</th><th>称谓</th><th>备注</th></tr>" + "".join(rows) + "</table>")
-    (OUT / "list" / "all.html").write_text(page("人物总表", body, 1, index=False), encoding="utf-8")
+            c = (ln.split("\t") + [""] * 6)[:6]
+            if c[0] in seen or c[0] == "—":
+                continue
+            seen.add(c[0])
+            book, juan = id_loc(c[0])
+            rows.append([c[0], c[1], c[2].replace(c[1], "").strip("、"), "", "", "", "", book, juan, "", "", None, 0, c[3]])
+    titles = {}
+    for r in rows:
+        titles.setdefault(r[7], {})[r[8]] = juan_title(r[7], r[8])
+    data = {"cols": ["id", "名", "别称", "时代", "身份", "品评", "依据", "书", "卷", "生", "卒", "卒年", "立传", "备注"],
+            "rows": rows, "titles": titles, "books": [b for b in BOOKS.values() if b in titles]}
+    (OUT / "list" / "people.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    body = """<h1>人物</h1>
+<div id=pf>
+<div class=row><input id=q type=search placeholder="姓名、别称或编号，如：亚父、SJ006" autocomplete=off></div>
+<div class=row><label>书 <select id=f-书></select></label><label>卷 <select id=f-卷></select></label><label>时代 <select id=f-时代></select></label>
+<label>排序 <select id=sort><option value=juan>按卷（出场先后）</option><option value=name>按姓名</option><option value=die>按卒年</option></select></label></div>
+<div class=row><span class=lab>立传</span><span class=chips id=c-立传></span></div>
+<div class=row><span class=lab>品评</span><span class=chips id=c-品评></span></div>
+<div class=row><span class=lab>身份</span><span class=chips id=c-身份></span></div>
+<div class=row><span class=lab>依据</span><span class=chips id=c-依据></span></div>
+</div>
+<p class=sub id=stat>载入中……</p>
+<table class="list pl"><thead><tr><th>姓名</th><th>时代</th><th>身份</th><th>品评</th><th>生卒</th><th>首见</th></tr></thead><tbody id=tb></tbody></table>
+<p><button id=more hidden>显示更多</button></p>
+<script src="../t2s.js"></script><script src="people.js"></script>"""
+    (OUT / "list" / "index.html").write_text(page("人物", body, 1, index=False), encoding="utf-8")
+    (OUT / "list" / "people.js").write_text(PEOPLE_JS, encoding="utf-8")
+    for old, hash_ in (("all", ""), ("pingping", ""), ("shenfen", "")):   # 旧网址跳转
+        (OUT / "list" / f"{old}.html").write_text(f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=index.html{hash_}">'
+                                                  f'<a href="index.html">人物</a>', encoding="utf-8")
 
-    def grouped(field, order, fname, title):
-        g = collections.defaultdict(list)
-        for pid, (_, meta, _) in people.items():
-            g[meta.get(field, "")].append((pid, meta))
-        keys = [k for k in order if k in g] + sorted(k for k in g if k not in order)
-        b = [f"<h1>{title}</h1>"]
-        for k in keys:
-            b.append(f"<h2>{E(k)}（{len(g[k])}）</h2><div class=grid>")
-            b += [f'<div class=card><a href="../p/{E(pid)}.html">{E(m["姓名"])}</a> <span class=sub>{E(m.get("时代", ""))}</span></div>'
-                  for pid, m in sorted(g[k], key=lambda x: x[0])]
-            b.append("</div>")
-        (OUT / "list" / fname).write_text(page(title, "\n".join(b), 1, index=False), encoding="utf-8")
-    grouped("品评", ["圣人", "君子", "普通", "小人", "恶贼"], "pingping.html", "按品评")
-    grouped("身份", ["帝王", "国王", "后妃", "宗室", "臣属", "将领", "士民", "妇女", "四夷", "方外", "其他"], "shenfen.html", "按身份")
     b = ["<h1>家族</h1><div class=grid>"] + [f'<div class=card><a href="../f/{E(fp.stem)}.html">{E(fp.stem)}</a>'
          f'<br><span class=sub>{len(m.get("成员") or [])} 人</span></div>' for fp, m, _ in fams] + ["</div>"]
     (OUT / "list" / "families.html").write_text(page("家族", "\n".join(b), 1, index=False), encoding="utf-8")
@@ -392,13 +434,78 @@ document.getElementById("cdclear").onclick=function(){sel={};save();render();};r
     return n
 
 
+PEOPLE_JS = r"""
+(function(){
+var D,C={},F={"书":"","卷":"","时代":"","立传":new Set(["已立传"]),"品评":new Set(),"身份":new Set(),"依据":new Set()},Q="",SORT="juan",N=200;
+var PP=["圣人","君子","普通","小人","恶贼"],SF=["帝王","国王","后妃","宗室","臣属","将领","士民","妇女","四夷","方外","其他"],YJ=["类传归属","史臣论赞","史家叙评","书中人物评语","行事推断","无"];
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function v(r,k){if(k=="卷")return r[C["书"]]+"|"+r[C["卷"]];var x=r[C[k]];return k=="立传"?(x?"已立传":"未立传"):x}
+function t2(s){return (window.t2s?t2s(s):s).toLowerCase()}
+function match(r,skip){
+  if(Q){var h=t2(r[0]+" "+r[1]+" "+r[2]);if(h.indexOf(Q)<0)return false}
+  for(var k of ["书","卷","时代"]) if(k!=skip&&F[k]&&v(r,k)!=F[k])return false;
+  for(var k of ["立传","品评","身份","依据"]) if(k!=skip&&F[k].size&&!F[k].has(v(r,k)))return false;
+  return true}
+function counts(k){var c={};D.rows.forEach(function(r){if(match(r,k)){var x=v(r,k);c[x]=(c[x]||0)+1}});return c}
+function chips(k,order){var c=counts(k),keys=order.filter(function(x){return x in c||F[k].has(x)});
+  Object.keys(c).forEach(function(x){if(x&&keys.indexOf(x)<0)keys.push(x)});
+  $("c-"+k).innerHTML=keys.filter(function(x){return x}).map(function(x){return '<span class="chip'+(F[k].has(x)?" on":"")+(c[x]?"":" zero")+'" data-k="'+k+'" data-v="'+esc(x)+'">'+esc(x)+"<i>"+(c[x]||0)+"</i></span>"}).join("")}
+function sel(k,allLabel,opts,lab){var c=counts(k),s=$("f-"+k);
+  s.innerHTML='<option value="">'+allLabel+"</option>"+opts.filter(function(o){return c[o]||F[k]==o}).map(function(o){return '<option value="'+esc(o)+'"'+(F[k]==o?" selected":"")+">"+esc(lab?lab(o):o)+"（"+(c[o]||0)+"）</option>"}).join("")}
+function juanKey(r){return [D.books.indexOf(r[C["书"]]),parseInt(r[C["卷"]])||0,r[C["卷"]],r[0]]}
+function cmp(a,b){for(var i=0;i<a.length;i++){if(a[i]<b[i])return -1;if(a[i]>b[i])return 1}return 0}
+function render(){
+  var rs=D.rows.filter(function(r){return match(r)});
+  if(SORT=="name")rs.sort(function(a,b){return a[1].localeCompare(b[1],"zh")});
+  else if(SORT=="die")rs.sort(function(a,b){var x=a[C["卒年"]],y=b[C["卒年"]];if(x==null)return 1;if(y==null)return -1;return x-y});
+  else rs.sort(function(a,b){return cmp(juanKey(a),juanKey(b))});
+  $("stat").textContent="共 "+rs.length+" 人"+(rs.length>N?"，显示前 "+N+" 人":"");
+  var h=[],last="";
+  rs.slice(0,N).forEach(function(r){
+    var bk=r[C["书"]],jn=r[C["卷"]];
+    if(SORT=="juan"&&bk+jn!=last){last=bk+jn;var t=(D.titles[bk]||{})[jn]||"";
+      h.push('<tr class=gh><td colspan=6>'+esc(bk)+"·卷"+esc(jn)+" "+esc(t)+"</td></tr>")}
+    var built=r[C["立传"]],nm=built?'<a href="../p/'+r[0]+'.html">'+esc(r[1])+"</a>":esc(r[1]);
+    var sub=r[2]?"<small>"+esc(r[2])+"</small>":"";if(!built&&r[C["备注"]])sub+="<small>"+esc(r[C["备注"]])+"</small>";
+    var pp=r[C["品评"]]?'<span class="tag '+esc(r[C["品评"]])+'">'+esc(r[C["品评"]])+"</span>":"";
+    var sz=(r[C["生"]]||r[C["卒"]])?esc(r[C["生"]]||"？")+"—"+esc(r[C["卒"]]||"？"):"";
+    h.push("<tr"+(built?"":" class=wl")+'><td class=nm>'+nm+sub+"</td><td>"+esc(r[C["时代"]])+"</td><td>"+esc(r[C["身份"]])+"</td><td>"+pp+"</td><td>"+sz+"</td><td>"+esc(bk)+"·"+esc(jn)+"</td></tr>")});
+  $("tb").innerHTML=h.join("");$("more").hidden=rs.length<=N;
+  chips("立传",["已立传","未立传"]);chips("品评",PP);chips("身份",SF);chips("依据",YJ);
+  sel("书","全部书",D.books);
+  var c=counts("卷"),s=$("f-卷"),seenj={},opts=[];
+  D.rows.slice().sort(function(a,b){return cmp(juanKey(a),juanKey(b))}).forEach(function(r){var j=r[C["卷"]];if((!F["书"]||r[C["书"]]==F["书"])&&!seenj[r[C["书"]]+j]){seenj[r[C["书"]]+j]=1;var key=r[C["书"]]+"|"+j;if(c[key]||F["卷"]==key)opts.push([r[C["书"]],j])}});
+  s.innerHTML='<option value="">全部卷</option>'+opts.map(function(o){var key=o[0]+"|"+o[1];return '<option value="'+esc(key)+'"'+(F["卷"]==key?" selected":"")+">"+(F["书"]?"":esc(o[0])+"·")+"卷"+esc(o[1])+" "+esc((D.titles[o[0]]||{})[o[1]]||"")+"（"+(c[key]||0)+"）</option>"}).join("");
+  var ts=Object.keys(counts("时代")).filter(function(x){return x});
+  ts.sort(function(a,b){var ya=minYear(a),yb=minYear(b);return ya-yb});sel("时代","全部时代",ts);
+  save()}
+var MY={};function minYear(t){if(t in MY)return MY[t];var m=1e9,o=0;D.rows.forEach(function(r){if(r[C["时代"]]==t){var k=juanKey(r);var x=k[0]*1000+k[1];if(x<m)m=x}});return MY[t]=m}
+function save(){var p=new URLSearchParams();if(Q)p.set("q",$("q").value);["书","卷","时代"].forEach(function(k){if(F[k])p.set(k,F[k])});
+  ["立传","品评","身份","依据"].forEach(function(k){if(F[k].size)p.set(k,[...F[k]].join(","))});if(SORT!="juan")p.set("sort",SORT);
+  var s=p.toString();history.replaceState(null,"",s?"#"+s:location.pathname)}
+function load(){var p=new URLSearchParams(location.hash.slice(1));if(p.has("q")){$("q").value=p.get("q");Q=t2(p.get("q").trim())}
+  ["书","卷","时代"].forEach(function(k){F[k]=p.get(k)||""});
+  ["立传","品评","身份","依据"].forEach(function(k){if(p.has(k))F[k]=new Set(p.get(k).split(",").filter(Boolean))});
+  if(p.has("sort"))SORT=p.get("sort");$("sort").value=SORT}
+document.addEventListener("click",function(e){var c=e.target.closest(".chip");if(!c)return;var k=c.dataset.k,x=c.dataset.v;
+  if(F[k].has(x))F[k].delete(x);else F[k].add(x);N=200;render()});
+$("q").addEventListener("input",function(){Q=t2(this.value.trim());N=200;render()});
+["书","卷","时代"].forEach(function(k){$("f-"+k).addEventListener("change",function(){F[k]=this.value;if(k=="书")F["卷"]="";N=200;render()})});
+$("sort").addEventListener("change",function(){SORT=this.value;render()});
+$("more").addEventListener("click",function(){N+=500;render()});
+fetch("people.json").then(function(r){return r.json()}).then(function(d){D=d;d.cols.forEach(function(c,i){C[c]=i});load();render()});
+})();
+"""
+
+
 def build_index(people, fams, n_yuan, n_roster):
     stats = [(len(people), "已立传"), (n_roster, "人物表已收"), (len(fams), "家族"), (n_yuan, "原文卷")]
     cards = "".join(f'<div class=card><div class=big>{n}</div>{t}</div>' for n, t in stats)
     body = f"""<h1>{SITE}</h1>
 <p>为二十五史（二十四史＋《清史稿》）中出现的每一个人立一篇纪传体传记：正文全部是史书原文，逐字校验，每句可点击跳到底本原文。</p>
 <div id="search"></div><div class=grid>{cards}</div>
-<h2>浏览</h2><p><a href="list/all.html">人物总表</a> · <a href="list/pingping.html">按品评</a> · <a href="list/shenfen.html">按身份</a> · <a href="list/families.html">家族</a> · <a href="list/caiding.html">待裁定</a></p>
+<h2>浏览</h2><p><a href="list/index.html">人物（按书卷、品评、身份、时代筛选）</a> · <a href="list/families.html">家族</a> · <a href="list/caiding.html">待裁定</a></p>
 <p class=sub>搜索支持简体、繁体、别称（如“亚父”）与正文词句；可按 类型（人物／原文／家族）、品评、身份 筛选。</p>
 <link href="pagefind/pagefind-ui.css" rel="stylesheet"><script src="pagefind/pagefind-ui.js"></script><script src="t2s.js"></script>
 <script>window.addEventListener('DOMContentLoaded',()=>{{new PagefindUI({{element:"#search",showSubResults:true,
