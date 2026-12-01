@@ -80,11 +80,28 @@ def H(title):
     return "### " + title
 
 
+# 他人言谈中的引述、他篇的概括复述：只入互见，不入正文（见编写规范 3d-4）
+YINSHU = {   # (书, 卷, 段): 言者（对言者本人而言是其言行，仍入正文）
+    ("史记", "3", 10): {"汤"}, ("史记", "13", 6): set(), ("史记", "13", 7): set(), ("史记", "28", 4): set(),
+    ("史记", "31", 32): {"伍子胥", "伍员"}, ("史记", "33", 10): {"周公", "周公旦"}, ("史记", "34", 3): {"周公", "周公旦", "召公", "召公奭"},
+    ("史记", "38", 10): {"箕子"}, ("史记", "40", 38): {"伍举", "楚灵王", "灵王（楚）"}, ("史记", "47", 13): {"孔子", "仲尼"},
+    ("史记", "49", 2): set(), ("史记", "83", 8): {"鲁仲连"}}
+
+
+def is_yinshu(loc, names=()):
+    b, j, pn = loc.split("｜")[0].split("·")[:3]
+    try:
+        k = (b, j, int(pn.split("-")[0]))
+    except ValueError:
+        return False
+    return k in YINSHU and not (YINSHU[k] & set(names))
+
+
 def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan_note="无"):
     meta = dict(meta)
     heads = [l for l in main if l.startswith("### ")]
-    moved = [l for l in main if l not in heads and is_theory(l)]
-    main = [l for l in main if l in heads or not is_theory(l)]
+    moved = [l for l in main if l not in heads and (is_theory(l) or is_yinshu(l, [meta.get("姓名", "")] + list(meta.get("别称") or [])))]
+    main = [l for l in main if l not in moved]
     huxian = moved + [l for l in huxian if l not in moved]
     meta.setdefault("生卒", {"生": None, "卒": None})
     meta.setdefault("校对状态", "据 TLS 中华书局点校本（简体工作文本）；已对校")
