@@ -7,8 +7,9 @@ ROOT = Path(__file__).resolve().parents[2]
 def add(name, *locs, book="史记"):
     p = ROOT / "人物" / book / f"{name}.md"
     s = p.read_text(encoding="utf-8")
-    have = set(re.findall(r"([^\s\[]+·[^\s\[]+·\d+(?:-\d+)?｜[^\]\n]+)", s))
-    new = [l for l in locs if l not in have]
+    key = lambda l: (l.split("｜")[0], l.split("｜", 1)[1][:8])   # 长文会被 reanchor 缩为“…”，故只比前8字
+    have = {key(l) for l in re.findall(r"([^\s\[]+·[^\s\[]+·\d+(?:-\d+)?｜[^\]\n]+)", s)}
+    new = [l for l in locs if key(l) not in have]
     if not new:
         return 0
     lines = "".join(f"- {l}\n" for l in new)
