@@ -51,6 +51,8 @@ def parse_body(body):
         s = line.strip()
         if s.startswith("## "):
             sec = s[3:].strip(); continue
+        if s.startswith("### "):
+            out[sec].append({"h": s[4:].strip()}); continue
         if s.startswith("#") or not s:
             continue
         r = parse_line(s)
@@ -92,7 +94,7 @@ header.top{border-bottom:1px solid var(--line);background:#fff}
 header.top .in{max-width:960px;margin:auto;padding:10px 20px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
 header.top .brand{font-weight:700;font-size:20px;color:var(--ink)}header.top nav a{margin-right:14px;font-size:15px}
 main{max-width:960px;margin:auto;padding:24px 20px 60px}
-h1{font-size:32px;margin:.2em 0}h2{font-size:21px;margin:1.8em 0 .6em;padding-bottom:4px;border-bottom:1px solid var(--line)}
+h1{font-size:32px;margin:.2em 0}h3{font-size:18px;margin:1.4em 0 .5em;color:var(--accent)}h2{font-size:21px;margin:1.8em 0 .6em;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .sub{color:var(--muted);font-size:15px}
 table.info{border-collapse:collapse;margin:12px 0 18px;background:var(--card);font-size:15px}
 table.info th,table.info td{border:1px solid var(--line);padding:6px 12px;text-align:left;vertical-align:top}
@@ -143,6 +145,8 @@ def page(title, body, depth=0, search=True, extra_head="", index=True):
 
 
 def quote_html(q, depth):
+    if "h" in q:
+        return f'<h3>{E(q["h"])}</h3>'
     return (f'<blockquote>{E(q["text"])} <span class="src">〔<a href="{yurl(q, depth)}">'
             f'{E(cite_label(q))} {E(juan_title(q["book"], q["juan"]))}</a>〕</span></blockquote>')
 
@@ -242,6 +246,8 @@ def build_yuanwen(people, fams):
     cites = collections.defaultdict(list)          # (书, 卷, 段) → [(编号, 姓名)]
     for pid, (_, meta, parts) in people.items():
         for q in parts.get("main", []) + parts.get("后世", []):
+            if "h" in q:
+                continue
             for k in range(q["lo"], q["hi"] + 1):
                 if (pid, meta["姓名"]) not in cites[(q["book"], q["juan"], k)]:
                     cites[(q["book"], q["juan"], k)].append((pid, meta["姓名"]))
@@ -343,7 +349,7 @@ def build_caiding(people):
 
     def card(pid, path, meta, parts, rec):
         why = rec["说明"] if rec and rec["处理"] == "待裁定" else meta.get("推断理由") or meta.get("类传") or ""
-        qs = parts.get("品评依据", [])[:2]
+        qs = [q for q in parts.get("品评依据", []) if "h" not in q][:2]
         qh = "".join(f'<div class=q>{E(q["text"][:90])}{"……" if len(q["text"]) > 90 else ""} '
                      f'<span class=src>〔<a href="{yurl(q, 1)}">{E(cite_label(q))}</a>〕</span></div>' for q in qs)
         opts = "".join(f"<option>{x}</option>" for x in ["—", "维持", "圣人", "君子", "普通", "小人", "恶贼"])
