@@ -318,6 +318,9 @@ def year_of(d):
     return (-int(m[2]) if m[1] else int(m[2])) if m else None
 
 
+BUILT_INDEX = {}
+
+
 def build_lists(people, fams, names):
     built = set(people)
     rows = []
@@ -360,6 +363,7 @@ def build_lists(people, fams, names):
 <script src="../t2s.js"></script><script src="people.js"></script>"""
     (OUT / "list" / "index.html").write_text(page("人物", body, 1, index=False), encoding="utf-8")
     (OUT / "list" / "people.js").write_text(PEOPLE_JS, encoding="utf-8")
+    BUILT_INDEX.update(data)
     for old, hash_ in (("all", ""), ("pingping", ""), ("shenfen", "")):   # 旧网址跳转
         (OUT / "list" / f"{old}.html").write_text(f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=index.html{hash_}">'
                                                   f'<a href="index.html">人物</a>', encoding="utf-8")
@@ -522,7 +526,11 @@ def build_about():
 <li>人物编号永久不变，网址可放心引用。</li></ul>
 <h2>底本</h2><p>多数史书用 TLS（Thesaurus Linguae Sericae）据中华书局点校本整理的文本；周书、宋史、明史、清史稿及若干缺卷用维基文库。均为繁体，自动转为简体工作文本。授权 CC BY-SA 4.0。详见仓库
 <a href="https://github.com/yuanqingfei/25history/blob/main/docs/底本说明.md">底本说明</a> 与
-<a href="https://github.com/yuanqingfei/25history/blob/main/docs/编写规范.md">编写规范</a>。</p>"""
+<a href="https://github.com/yuanqingfei/25history/blob/main/docs/编写规范.md">编写规范</a>。</p>
+<h2>数据接口与 AI 查询</h2><p>本站数据另以 JSON 提供，程序和 AI 可直接读取：<a href="api/index.json">api/index.json</a>（说明与字段含义）、
+<a href="api/people.json">api/people.json</a>（人物索引）、<code>api/p/编号.json</code>（人物，含原文与定位符）、<code>api/y/书/卷.json</code>（原文分段）、<code>api/f/家族.json</code>。</p>
+<p>另有 MCP 服务器，可让 Claude 等 AI 直接查询本库并附原文出处，安装方法见
+<a href="https://github.com/yuanqingfei/25history/tree/main/mcp_server">mcp_server</a>。数据授权 CC BY-SA 4.0，转用请注明“二十五史人物传”。</p>"""
     (OUT / "about.html").write_text(page("说明", body, 0, index=False), encoding="utf-8")
 
 
@@ -573,6 +581,11 @@ def main():
     build_index(people, fams, n_yuan, len(names))
     build_about()
     build_t2s()
+    import build_api
+    juans = {(p.parent.name, str(int(p.stem[:3])) + p.stem[3:]) for p in (ROOT / "原文").rglob("[0-9]*.md")}
+    n_api = build_api.build(OUT, people, fams, juans, BUILT_INDEX, CAIDING, yurl, juan_title, juan_file,
+                            lambda b, j: next((ps for jj, t, ps in juan_list(b) if jj == j), None))
+    print(f"数据接口：api/ 人物 {len(people)}、原文 {n_api} 卷")
     print(f"网站：待裁定 {n_cd} 人；人物 {len(people)} 页，家族 {len(fams)} 页，原文 {n_yuan} 卷 → _site/")
 
 

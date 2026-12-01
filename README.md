@@ -58,3 +58,9 @@ python3 scripts/build_yuanwen.py            # 重新生成 原文/
 | 底本 | 25 部主底本已全部确定并可获取（`scripts/dibens.tsv`）：19 部用 TLS 中华书局点校本（其中旧唐书、新唐书、元史缺卷由维基文库补足），周书、宋史、明史、清史稿用维基文库。详见 docs/底本说明.md |
 
 《左传》《国语》《战国策》计划作为“补编”另行处理；《资治通鉴》不作为来源，只用作互见参证。
+
+## 数据接口与 MCP
+
+- 网站附带静态 JSON 数据接口：`https://yuanqingfei.github.io/25history/api/index.json`（人物、原文分段、家族，均附定位符）。
+- `mcp_server/`：MCP 服务器，可让 Claude 等 AI 直接查人、取传、按定位符取原文、查家族，回答附可核对的出处。安装见 [mcp_server/README.md](mcp_server/README.md)。
+- 授权：CC BY-SA 4.0。
