@@ -87,10 +87,12 @@ def family_block(path: Path, meta, pf=None, names=None):
     known = [gen(m) for m in mem if gen(m) is not None]
     # 标尺连续：中间没有成员的世代也要占一层，否则“玄孙”等跨代关系会被压扁，无父母的配偶也找不到锚点
     gens = list(range(min(known), max(known) + 1)) if known else []
+    if gens:   # 顶端多留一格空标尺，让最上一代中无父母可挂的配偶也能对齐
+        gens = [gens[0] - 1] + gens
     for g in gens:
-        lines.append(f'  G{g}["第{g}代"]:::gen')
+        lines.append(f'  G{g}["{"第" + str(g) + "代" if g != gens[0] else " "}"]:::gen'.replace("G-", "Gm"))
     for g1, g2 in zip(gens, gens[1:]):
-        lines.append(f"  G{g1} ~~~ G{g2}")
+        lines.append(f"  G{g1} ~~~ G{g2}".replace("G-", "Gm"))
     edges, di, wei = [], [], []
     for m in mem:
         extra = []
@@ -125,7 +127,7 @@ def family_block(path: Path, meta, pf=None, names=None):
         if anchor:
             lines.append(f"  {nid(anchor)} ~~~ {nid(m['id'])}")
         elif g is not None and g - 1 in gens:
-            lines.append(f"  G{g - 1} ~~~ {nid(m['id'])}")
+            lines.append(f"  G{g - 1} ~~~ {nid(m['id'])}".replace("G-", "Gm"))
         if m.get("父") in ids:
             edges.append(f'  {nid(m["父"])} --> {nid(m["id"])}')
         elif m.get("母") in ids:
