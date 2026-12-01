@@ -1,0 +1,24 @@
+"""给已立传者补互见：add(文件名, 定位符…)。只追加“## 互见”一节中尚无的定位符；无此节则在文末新建。之后须运行 reanchor.py。"""
+import re
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def add(name, *locs, book="史记"):
+    p = ROOT / "人物" / book / f"{name}.md"
+    s = p.read_text(encoding="utf-8")
+    have = set(re.findall(r"([^\s\[]+·[^\s\[]+·\d+(?:-\d+)?｜[^\]\n]+)", s))
+    new = [l for l in locs if l not in have]
+    if not new:
+        return 0
+    lines = "".join(f"- {l}\n" for l in new)
+    if "\n## 互见\n" in s:
+        head, tail = s.split("\n## 互见\n", 1)
+        m = re.search(r"\n## ", tail)
+        cut = m.start() + 1 if m else len(tail)
+        sec = tail[:cut].rstrip("\n") + "\n" + lines
+        s = head + "\n## 互见\n" + sec + ("\n" + tail[cut:] if m else "")
+    else:
+        s = s.rstrip("\n") + "\n\n## 互见\n\n" + lines
+    p.write_text(s, encoding="utf-8")
+    return len(new)
