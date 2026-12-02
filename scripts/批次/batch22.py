@@ -80,10 +80,10 @@ def events(p, pn, c0, c1, last):
 
 def judge(evs):
     for k, s in evs:
-        if re.search(r"谋反|坐反|反，国除|禽兽|杀人|贼杀", s):
+        if re.search(r"谋反|坐反|反，国除|禽兽|杀人|贼杀|谋杀|略人|祝诅|咒诅|伤人二旬内死", s):
             return "恶贼", s, k
     for k, s in evs:
-        if re.search(r"奸|受赇|行赇|谩|诈|受淮南王财物|盗", s):
+        if re.search(r"奸|受赇|行赇|谩|诈|受淮南王财物|盗|伤人|与淮南王女陵通|争财|枉法|不偿人责|铸白金|买塞外禁物|请求吏|不法|擅繇|听谒|不以实", s):
             return "小人", s, k
     return None
 
