@@ -407,8 +407,9 @@ def build_caiding(people):
                 f'<div class=why>{E(why)}</div>{qh}</div>')
 
     n = sum(len(v) for v in secs.values())
-    b = [f"<h1>待裁定</h1><p>共 {n} 人的品评需要你过目。每条后面的下拉框选“维持”或改判的品评，页面底部会汇总成一段文字，复制后发给 Claude 即可批量处理"
-         "（也可以直接在 GitHub 上改人物文件）。确认过的条目记在 <a href=\"https://github.com/yuanqingfei/25history/blob/main/docs/裁定.tsv\">docs/裁定.tsv</a>，"
+    b = [f"<h1>待裁定</h1><p>共 {n} 人的品评需要你过目。每条后面的下拉框选“维持”或改判的品评（选择保存在本浏览器中），"
+         "选好后点页面底部的<b>“提交到 GitHub”</b>，会打开一个已填好汇总的新 Issue，确认提交即可（需登录 GitHub）；"
+         "之后告诉 Claude “处理裁定”，它会读取 Issue、照改并关闭 Issue。也可以“复制”汇总文字直接发给 Claude。确认过的条目记在 <a href=\"https://github.com/yuanqingfei/25history/blob/main/docs/裁定.tsv\">docs/裁定.tsv</a>，"
          "以后品评若有改动会重新出现在这里。</p>"]
     for key, title, intro in CD_SECS:
         if secs[key]:
@@ -422,8 +423,9 @@ def build_caiding(people):
         b.append(f"<h2>已裁定（{len(done)}）</h2><details><summary>展开</summary><table class=list><tr><th>编号</th><th>姓名</th><th>品评</th><th>说明</th><th>日期</th></tr>")
         b += [f'<tr><td>{E(i)}</td><td><a href="../p/{E(i)}.html">{E(m["姓名"])}</a></td><td>{E(r["品评"])}</td><td>{E(r["说明"])}</td><td>{E(r["日期"])}</td></tr>' for i, m, r in done]
         b.append("</table></details>")
-    b.append("""<div id=cdbar><b>裁定汇总</b> <span class=sub id=cdn>尚未选择</span> <button id=cdcopy>复制</button> <button id=cdclear>清空</button>
-<textarea id=cdout readonly placeholder="在上面的下拉框中选择后，这里会出现汇总文字"></textarea></div>
+    b.append(r"""<div id=cdbar><b>裁定汇总</b> <span class=sub id=cdn>尚未选择</span> <button id=cdgh>提交到 GitHub</button> <button id=cdcopy>复制</button> <button id=cdclear>清空</button>
+<span class=sub>改判可在汇总框中某行末尾加“—— 说明”。</span>
+<textarea id=cdout placeholder="在上面的下拉框中选择后，这里会出现汇总文字"></textarea></div>
 <script>(function(){var K="cd-sel",sel={};try{sel=JSON.parse(localStorage.getItem(K)||"{}")}catch(e){}
 function save(){try{localStorage.setItem(K,JSON.stringify(sel))}catch(e){}}
 function render(){var L=[];document.querySelectorAll(".cd").forEach(function(c){var v=sel[c.dataset.id];c.classList.toggle("done",!!v);
@@ -433,7 +435,15 @@ document.querySelectorAll(".cd select").forEach(function(s){s.addEventListener("
 if(s.value=="—")delete sel[id];else sel[id]=s.value;save();render();});});
 document.getElementById("cdcopy").onclick=function(){var t=document.getElementById("cdout");t.select();
 (navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(function(){document.execCommand("copy")});};
-document.getElementById("cdclear").onclick=function(){sel={};save();render();};render();})();</script>""")
+document.getElementById("cdclear").onclick=function(){sel={};save();render();};
+document.getElementById("cdgh").onclick=function(){var t=document.getElementById("cdout").value.trim();if(!t){alert("尚未选择任何条目");return}
+var n=t.split("\n").length-1,d=new Date().toISOString().slice(0,10),base="https://github.com/yuanqingfei/25history/issues/new?title="+encodeURIComponent("裁定 "+d+"（"+n+" 条）")+"&body=";
+var u=base+encodeURIComponent(t);
+if(u.length>7500){var c=t.split("\n").map(function(l){return l.replace(/^(\S+) [^（：]*（现：[^）]*）/,"$1")}).join("\n");u=base+encodeURIComponent(c)}
+if(u.length>7500){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(function(){});
+u=base+encodeURIComponent("（条目较多，汇总已复制到剪贴板，请在此粘贴）");alert("条目较多，汇总已复制到剪贴板，请在打开的 Issue 页面中粘贴。")}
+window.open(u,"_blank");};
+render();})();</script>""")
     (OUT / "list" / "caiding.html").write_text(page("待裁定", "\n".join(b), 1, index=False), encoding="utf-8")
     return n
 
