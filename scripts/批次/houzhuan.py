@@ -75,6 +75,8 @@ def people(cfg):
                 p["处理"], p["文件"] = "已有", cfg["EXIST"][k]
             elif k in cfg.get("DEFER", {}):
                 p["处理"], p["文件"], p["备注"] = "待", p["full"], cfg["DEFER"][k]
+                if len(p["full"]) < 2 or r["段"] in cfg.get("SUFFIX_ROWS", ()):
+                    p["文件"] = f"{p['full']}（{r['国']}侯）"
             else:
                 p["处理"], p["文件"] = "新", p.get("文件0") or p["full"]
                 if k in cfg.get("DIS", ()):
@@ -93,7 +95,7 @@ def people(cfg):
         for p in r["人"]:
             f0 = ROOT / "人物" / "史记" / f"{p['文件']}.md"
             mine = f0.exists() and f"id: {cfg['prefix']}-" in f0.read_text(encoding="utf-8")[:300]
-            if p["处理"] == "新" and "（" not in p["文件"] and (cnt[p["文件"]] > 1 or (f0.exists() and not mine) or len(p["full"]) < 2 or p["文件"] in taken):
+            if p["处理"] == "新" and "（" not in p["文件"] and (r["段"] in cfg.get("SUFFIX_ROWS", ()) or cnt[p["文件"]] > 1 or (f0.exists() and not mine) or len(p["full"]) < 2 or p["文件"] in taken):
                 p["文件"] = f"{p['full']}（{r['国']}侯）"
     return out
 
@@ -106,13 +108,26 @@ def run(cfg):
     out = people(cfg)
     load_ids(*cfg.get("other_rosters", ()))
     # 人物表
-    rows, k = [], 0
+    rows = []
+    old = {}   # 已有人物表之编号沿用，新人接续编号，免得重跑时编号移动
+    rp = ROOT / "人物" / cfg["roster"]
+    if rp.exists():
+        for ln in rp.read_text(encoding="utf-8").splitlines()[1:]:
+            cc = ln.split("\t")
+            if len(cc) > 1 and cc[0].startswith(cfg["prefix"]):
+                old[cc[1]] = cc[0]
+    k = max([int(v.split("-")[1]) for v in old.values()] or [0])
     for r in out:
         for p in r["人"]:
             if p["处理"] == "已有":
                 continue
-            k += 1
-            p["id"] = ID.get(p["文件"]) or f"{cfg['prefix']}-{k:03d}"
+            if p["文件"] in old:
+                p["id"] = old[p["文件"]]
+            elif ID.get(p["文件"]):
+                p["id"] = ID[p["文件"]]
+            else:
+                k += 1
+                p["id"] = f"{cfg['prefix']}-{k:03d}"
             note = p.get("备注") or ("首封" if p is r["人"][0] else "嗣侯")
             rows.append((p["id"], p["文件"], f"{r['国']}{p['谥']}侯", note))
     with open(ROOT / "人物" / cfg["roster"], "w", encoding="utf-8") as f:
@@ -147,7 +162,7 @@ def run(cfg):
 
     def colname(k):
         h = COLS[k]
-        return "孝武" if h.startswith("建元") else next((x for x in ("高祖", "孝惠", "高后", "孝文", "孝景", "孝武") if h.startswith(x)), h)
+        return "孝武" if h.startswith("建元") else next((x for x in ("高祖", "孝惠", "高后", "孝文", "孝景", "孝武", "元光", "元朔", "元狩", "元鼎", "元封", "太初") if h.startswith(x)), h)
 
     n_new = n_hx = 0
     for r in out:

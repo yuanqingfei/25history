@@ -32,12 +32,16 @@ def cnum(s):
 REIGN = {"高祖": (206, {}), "孝惠": (194, {}), "高后": (187, {}),
          "孝文": (179, {"前": 179, "后": 163}), "孝景": (156, {"前": 156, "中": 149, "后": 143}),
          "孝武": (140, {"建元": 140, "元光": 134, "元朔": 128, "元狩": 122, "元鼎": 116, "元封": 110, "太初": 104, "天汉": 100, "太始": 96, "征和": 92, "后元": 88})}
+WU = {"建元": 140, "元光": 134, "元朔": 128, "元狩": 122, "元鼎": 116, "元封": 110, "太初": 104, "天汉": 100, "太始": 96, "征和": 92, "后元": 88}
+for _e, _y in WU.items():          # 建元以来侯者年表以年号为栏
+    if _e not in ("建元",):
+        REIGN[_e] = (_y, dict(WU))
 YEAR = re.compile(r"^(建元|元光|元朔|元狩|元鼎|元封|太初|天汉|太始|征和|后元|前|中|后)?([元一二三四五六七八九十]+)年")
 
 
 def year_of(col, txt):
     """栏名 + 纪年文字 → 公元前年；不能定则 None"""
-    for r in REIGN:
+    for r in ("高祖", "孝惠", "高后", "孝文", "孝景", "孝武"):
         if txt.startswith(r):
             txt = txt[len(r):]
     m = YEAR.match(txt)
@@ -69,18 +73,19 @@ def parse(juan, cols=None):
         if head is None or len(c) != len(head):
             continue
         rec = dict(段=pn, 国=c[0].strip("。").split("。")[0], 侯功=c[1], 侯第=c[-1], 侯=[], 格=c)
-        for k in range(2, len(c) - 1):
+        for k in range(2, len(c)):
             col = "孝武" if head[k].startswith("建元") else next((r for r in REIGN if head[k].startswith(r)), None)
             if not col:
                 continue
             cell = re.sub(r"(侯[^，。]{1,3})。。([^，。]{1,2}元年)", r"\1\2", c[k])
             cell = re.sub(r"(年[^，。]{0,6}月[^，。]{0,4})。(侯)", r"\1，\2", cell)
             cell = re.sub(r"侯。+", "侯", cell)
+            cell = re.sub(r"(侯[^，。]{1,4})。(元年)", r"\1\2", cell)
             cell = re.sub(r"侯([^，。]{1,4})。+元年", r"侯\1元年", cell)
             cell = cell.replace("。。元年", "元年")
             cell = re.sub(r"年，(\S{1,3}月)", r"年\1", cell)
             ms = list(HOLD.finditer(cell))
-            if not ms and k == 2:
+            if not ms and not rec["侯"]:
                 ms = list(re.finditer(r"(?:^|[，。])((?:[^，。]*?年[^，。]*?)，)()?([^，。]{2,4})元年", cell))
             for m in ms:
                 date = (m.group(1) or "").rstrip("，")
