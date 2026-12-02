@@ -1,91 +1,20 @@
-"""史记卷18 高祖功臣侯者年表：逐国为历代侯立传。
+"""史记卷18 高祖功臣侯者年表（改用 houzhuan 通用流程；配置原在 hz18.py）。
 
-  · 首封之侯已有本传（世家、列传）者，人物表登记“待立传”，到本传卷再写；
-  · 已立传者（多见于本纪）补入表格互见；
-  · 其余首封之侯及嗣侯在此立传：正文取其侯功及在位期间各栏表格，并收史记他卷所载事；
-  · 卒年：嗣侯元年之前一年（前侯有谥、非因罪绝而复封者），或表中明言“薨”之年；
-  · 品评：表中所载谋反、杀人、禽兽行者恶贼，奸、受赇、谩罪等小人（行事推断），余皆普通。
+  · 首封之侯已有本传（世家、列传）者，人物表登记“待立传”，到本传卷再写；已立传者补入表格互见；
+  · 其余首封之侯及嗣侯在此立传；史记无姓者据汉书功臣表补，并记异文；首封者互见汉书功臣表之行；
+  · 审食其原定卷9立传而漏写，于此补写。
 """
 import re, sys
 sys.path.insert(0, "scripts"); sys.path.insert(0, "scripts/批次")
-from corpus import juan_paras, ROOT
+from corpus import juan_paras
 from lizhuan import S, P, H, mark_built
-from stubkit import W, L, ID, load_ids, built, dz
-from houbiao import year_of
-from addhx import add
-import hz18
+from stubkit import W, L, built, dz
+import houzhuan, hz18
 
 T = juan_paras("史记", "18")
 HAN = juan_paras("汉书", "16")
-ROSTER = "史记/_高祖功臣侯者年表人物表.tsv"
-COLS = ["国名", "侯功", "高祖", "孝惠", "高后", "孝文", "孝景", "孝武", "侯第"]
-BARE = re.compile(r"^[元一二三四五六七八九十百。]*$")
 NT = str.maketrans({"矦": "侯", "亖": "四", "髙": "高", "竒": "奇"})
-
-# ---------- 人物表 ----------
-load_ids()
-rows = [("SJ007-085", "审食其", "辟阳侯", "立传于此（卷9时漏写）")]
-k = 0
-for r in hz18.out:
-    for p in r["人"]:
-        if p["处理"] == "新":
-            k += 1
-            p["id"] = f"SJ018-{k:03d}"
-            rows.append((p["id"], p["文件"], f"{r['国']}{p['谥']}侯", "首封" if p is r["人"][0] or (r["段"] == 52 and p["full"] == "疵") else "嗣侯"))
-        elif p["处理"] == "待":
-            if p["full"] == "审食其":
-                continue
-            k += 1
-            p["id"] = ID.get(p["文件"]) or ID.get({"王陵": "王陵（汉）", "张仓": "张苍", "周惞": "周緤"}.get(p["full"], p["full"])) or f"SJ018-{k:03d}"
-            rows.append((p["id"], {"王陵": "王陵（汉）", "张仓": "张苍", "周惞": "周緤"}.get(p["full"], p["full"]), f"{r['国']}{p['谥']}侯", p["备注"]))
-load_ids()
-with open(ROOT / "人物" / ROSTER, "w", encoding="utf-8") as f:
-    f.write("编号\t正名\t本卷称谓\t备注\t状态\t文件\n")
-    seen = set()
-    for i, n, c, b in rows:
-        if n in seen:
-            continue
-        seen.add(n)
-        f.write(f"{i}\t{n}\t{c}\t{b}\t待立传\t\n")
-load_ids(ROSTER)
-
-
-def cell(pn, k):
-    return L("史记", "18", pn, T[pn - 1].split("｜")[k])
-
-
-def colno(col):
-    return COLS.index(col)
-
-
-def sentences(text):
-    return [s for s in re.split(r"(?<=。)", text) if s.strip("。")]
-
-
-EVT = ("坐", "罪", "薨", "反", "国除", "绝", "免", "夺", "诛", "受", "自杀", "死", "谩", "弃市")
-
-
-def events(p, pn, c0, c1, last):
-    """该侯在位诸栏中关于本人的纪事句（末代侯国除之句无名者亦收）"""
-    out = []
-    g = p["full"][2:] if p["full"][:2] in ("夏侯", "公孙", "公上", "单父", "昭涉", "司马", "申屠", "阳成") else p["full"][1:] if len(p["full"]) > 1 else p["full"]
-    keys = {p["full"], p["名"]} if len(p["名"]) > 1 else {p["full"]}
-    keys |= {x + y for x in {g, p["名"]} for y in ("坐", "反", "有罪", "薨", "受", "为")} | {"侯" + x for x in {g, p["名"]}}
-    for k in range(c0, c1 + 1):
-        for s in sentences(T[pn - 1].split("｜")[k]):
-            if (any(t in s for t in keys) or (last and k == c1 and not out and "国除" in s)) and any(e in s for e in EVT):
-                out.append((k, s))
-    return out
-
-
-def judge(evs):
-    for k, s in evs:
-        if re.search(r"谋反|坐反|反，国除|禽兽|杀人|贼杀|谋杀|坐杀|略人|祝诅|咒诅|伤人二旬内死|姊妹奸|与姊奸|与女弟奸", s):
-            return "恶贼", s, k
-    for k, s in evs:
-        if re.search(r"奸|受赇|行赇|谩|诈|受淮南王财物|盗|伤人|与淮南王女陵通|争财|枉法|不偿人责|铸白金|买塞外禁物|请求吏|不法|擅繇|听谒|不以实|篡死罪|遗淮南书", s):
-            return "小人", s, k
-    return None
+cell = lambda pn, k: L("史记", "18", pn, T[pn - 1].split("｜")[k])
 
 
 def han_row(r):
@@ -122,74 +51,39 @@ YI = {(95, "魏选"): "匈奴列传作“宁侯魏遫”，汉书作“魏遬”
       (145, "革朱"): "史记表作“靖侯赤”，汉书功臣表作“端侯革朱”，姓名据汉书补"}
 NAMEALT = {(95, "魏选"): ["魏遫", "魏遬"], (38, "庄青翟"): ["青翟"], (81, "许昌"): ["柏至侯许昌"], (12, "薛泽"): ["平棘侯薛泽"]}
 
-n_new = n_hx = 0
-for r in hz18.out:
-    pn, guo, ppl = r["段"], r["国"], r["人"]
-    c = T[pn - 1].split("｜")
+
+EXIST = {k: k[1] for k in hz18.EXIST}
+EXIST.update(hz18.FILE)
+DEFER = dict(hz18.DEFER)
+DEFER[(18, "张不疑")] = "立传于留侯世家（卷55）"
+cfg = dict(
+    juan="18", prefix="SJ018", roster="史记/_高祖功臣侯者年表人物表.tsv",
+    other_rosters=["史记/_吕太后本纪人物表.tsv", "史记/_项羽本纪人物表.tsv", "史记/_高祖本纪人物表.tsv"],
+    时代=lambda y, first: "秦汉之际—西汉初" if first else "西汉初" if y >= 180 else "西汉文景时" if y >= 141 else "西汉武帝时",
+    FOUNDER={**hz18.FOUNDER, 74: "其安国"}, SURN=hz18.SURN, EXIST=EXIST, DEFER=DEFER, DIS=hz18.DIS,
+    FIX={(52, "奚疵"): ("疵", "疵（鲁侯）"), (55, "襄"): ("襄", "襄（棘丘侯）"),
+         (64, "王陵"): ("王陵", "王陵（汉）"), (68, "周惞"): ("周惞", "周緤"), (69, "张仓"): ("张仓", "张苍")}, SHI=hz18.SHI,
+    INSERT={52: [(0, dict(称="奚涓", 名="涓", 谥="", 元年=None, 元年文="", 栏="高祖", 格号=1, full="奚涓"))],
+            74: [(0, dict(称="齐哀侯", 名="石", 谥="齐哀", 元年=200, 元年文="七年十月甲子", 栏="高祖", 格号=2, full="其石"))]},
+    身份={(52, "疵"): "妇女"},
+    EXTRA=EXTRA, HUXIAN=HUXIAN, YI=dict(YI), NAMEALT=NAMEALT,
+    DIE={(12, "薛泽"): dz(126, "元朔四年嗣侯元年之前一年",
+                         "侯者年表嗣侯穰元年为元朔四年（前125年），推泽卒于前126年；然将相名臣年表元朔五年（前124年）“泽免相”，汉书百官公卿表同，"
+                         "则泽前124年尚在；汉书功臣表又云泽中五年复封“三十三年薨”，约当前113年。三说不合，存疑",
+                         cell(12, 7), L("史记", "22", 85, "匈奴杀代都尉朱英。泽免相。"), L("汉书", "16", 20, "中五年，泽复封，三十三年薨，谥曰节矦。"), q=True)},
+)
+cfg["YI"][(12, "薛泽")] = "卒年三说不合：侯者年表推前126年，将相名臣年表前124年尚免相，汉书功臣表约前113年"
+# 首封者：互见汉书功臣表之行；姓名与汉书不同者记异文
+for r in houzhuan.people(cfg):
+    f = r["人"][0]
+    if f["处理"] != "新":
+        continue
     hr = han_row(r)
-    for i, p in enumerate(ppl):
-        first = i == 0 or (pn == 52)
-        c0 = p["格号"] if p["格号"] >= 2 else 2
-        nxt = next((q for q in ppl[i + 1:] if q["元年"]), None) if pn != 52 or p["full"] != "奚涓" else None
-        c1 = nxt["格号"] if nxt else len(c) - 2
-        span = [k for k in range(c0, c1 + 1) if not BARE.match(c[k])]
-        locs = ([cell(pn, 1)] if i == 0 or (pn == 52 and p["full"] == "奚涓") else []) + [cell(pn, k) for k in span]
-        if pn == 52 and p["full"] == "奚涓":
-            locs = [cell(pn, 1)]
-        if p["处理"] == "已有":
-            n_hx += add(p["文件"], *locs)
-            continue
-        if p["处理"] == "待":
-            continue
-        # 卒年
-        evs = events(p, pn, c0, c1, nxt is None)
-        if not p["谥"]:
-            p["谥"] = next((q["谥"] for q in p.get("复", []) if q["谥"]), "")
-        die = None
-        for k, s in evs:
-            m = re.match(r"([^，]*?年)[^，]*，[^，]*?薨", s)
-            if "薨" in s and m:
-                y = year_of(COLS[k], m.group(1))
-                if y:
-                    die = dz(y, m.group(1), f"表中{COLS[k]}栏“{s.rstrip('。')}”", L("史记", "18", pn, c[k]))
-        if not die and nxt and nxt["元年"] and p["谥"] and not any(re.search(r"罪|免|绝|夺|反", s) for _, s in evs) \
-                and not nxt["称"].startswith(("封", "复封")):
-            y = nxt["元年"] + 1
-            die = dz(y, f"{nxt['栏']}{nxt['元年文'] or ''}嗣侯元年之前一年", f"表中{nxt['栏']}栏“{nxt['元年文']}，{nxt['称']}元年”，嗣侯元年为前{nxt['元年']}年，则{p['full']}卒于前一年",
-                     L("史记", "18", pn, c[nxt["格号"]]))
-        pj = judge(evs)
-        meta = dict(别称=sorted({f"{guo}侯", f"{guo}{p['谥']}侯"} | set(NAMEALT.get((pn, p["full"]), []))), 身份="臣属", 品评="普通", 品评依据类型="无")
-        if p["文件"] != p["full"]:
-            meta["姓名"] = p["full"]
-        if first and p["full"] != "疵":
-            meta["身份"] = "将领" if re.search(r"将|击|都尉|骑|卒|执盾", c[1]) else "臣属"
-            meta["备注"] = f"高祖功臣，封{guo}侯" + (f"，谥{p['谥']}" if p["谥"] else "") + (f"；位次第{c[-1].strip()}" if c[-1].strip() else "")
-        elif p["full"] == "疵":
-            meta["身份"] = "妇女"
-            meta["备注"] = f"奚涓之母；涓死事，以母代为{guo}侯"
-        else:
-            prev = ppl[i - 1]["full"]
-            rel = re.match(r"^(?:复)?封(.+?)(子|孙|曾孙|弟)", p["称"])
-            meta["备注"] = (f"{rel.group(1)}之{rel.group(2)}，" if rel else "") + f"继{prev}为{guo}侯" + (f"，谥{p['谥']}" if p["谥"] and p["谥"] != "今" else "")
-        if evs:
-            meta["备注"] += "；" + evs[-1][1].rstrip("。")
-        if die:
-            meta["生卒"] = {"生": None, "卒": die}
-        if (pn, p["full"]) in YI:
-            meta["异文"] = YI[(pn, p["full"])]
-        if first and hr and hr[2] != p["full"] and p["full"] not in ("疵",) and (pn, p["full"]) not in YI:
-            meta["异文"] = (meta.get("异文", "") + "；" if meta.get("异文") else "") + f"汉书功臣表作“{hr[1]}”"
-        meta["检索词"] = [p["full"]] if len(p["full"]) >= 2 else [f"{guo}侯"]
-        pp = []
-        if pj:
-            meta.update(品评=pj[0], 品评依据类型="行事推断", 推断理由=pj[1].rstrip("。"))
-            pp = [L("史记", "18", pn, c[pj[2]])]
-        main = locs[:2] + EXTRA.get((pn, p["full"]), []) + locs[2:]
-        hx = HUXIAN.get((pn, p["full"]), []) + ([L("汉书", "16", hr[0], hr[1])] if hr and first else [])
-        y0 = p["元年"] or 201
-        jd = "秦汉之际—西汉初" if first else "西汉初" if y0 >= 180 else "西汉文景时" if y0 >= 141 else "西汉武帝时"
-        W(p["文件"], meta, main=main, pingping=pp, huxian=hx, 时代=jd, scan_note="侯者年表中人，他书多仅见汉书功臣表")
-        n_new += 1
+    if hr:
+        cfg["HUXIAN"].setdefault((r["段"], f["full"]), []).append(L("汉书", "16", hr[0], hr[1]))
+        if hr[2] != f["full"] and (r["段"], f["full"]) not in cfg["YI"] and f["full"] != "疵":
+            cfg["YI"][(r["段"], f["full"])] = f"汉书功臣表作“{hr[1]}”"
+n_new, n_hx, _ = houzhuan.run(cfg)
 
 # ---------- 审食其 ----------
 s9 = lambda pn, a, b=None: S("史记", "9", pn, a, b)
@@ -212,7 +106,7 @@ W("审食其", dict(别称=["辟阳侯", "辟阳幽侯", "食其", "左丞相食
           S("史记", "10", 20, "淮南王长与从者魏敬杀辟阳侯审食其"), S("史记", "97", 21, "孝文帝时，淮南厉王杀辟阳侯，以诸吕故")],
   时代="秦汉之际—西汉初")
 
-mark_built(ROSTER, built)
+mark_built("史记/_高祖功臣侯者年表人物表.tsv", built)
 for r in ("史记/_吕太后本纪人物表.tsv", "史记/_项羽本纪人物表.tsv", "史记/_高祖本纪人物表.tsv"):
     mark_built(r, built)
 print("立传", n_new + 1, "人；补互见", n_hx, "条")

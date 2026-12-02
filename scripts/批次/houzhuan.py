@@ -50,17 +50,28 @@ def people(cfg):
                 p["full"] = cfg["FOUNDER"].get(pn, h["称"].split("侯", 1)[1] if "侯" in h["称"] else h["称"])
                 p["谥"] = h["称"].split("侯", 1)[0] if "侯" in h["称"] else ""
             ps.append(p)
+        for idx, d in cfg.get("INSERT", {}).get(pn, []):
+            ps.insert(idx, dict(d))
+        # 表中只见于纪事句、无“元年”之嗣侯（如“侯千秋坐酎金”），补为一人
+        known = {q["名"] for q in ps} | {q["full"] for q in ps if q["full"]} | {(q["full"] or "")[1:] for q in ps}
+        lastk = max(q["格号"] for q in ps)
+        for k in range(lastk, len(r["格"])):
+            for m in re.finditer(r"(?:^|[，。])[^，。]{0,2}侯([^\s，。；、坐为有薨反谋行死夺篡嗣]{1,3}?)(?=坐|有罪|薨|谋反|反|为|行赇|死|夺|篡)", r["格"][k]):
+                x = m.group(1)
+                if x and x not in known and not any(x.endswith(y) or y.endswith(x) or x.startswith(y) or y.startswith(x) for y in known if y):
+                    known.add(x)
+                    ps.append(dict(称="侯" + x, 名=x, 谥="", 元年=None, 元年文="", 栏="", 格号=k, full=None, 补=True))
         f0 = ps[0]["full"]
         sur = cfg["SURN"].get(pn) if pn in cfg["SURN"] else next((c for c in COMP if f0.startswith(c)), f0[0] if len(f0) >= 2 else "")
         for p in ps[1:]:
             n = p["名"]
-            p["full"] = n if (sur and n.startswith(sur) and len(n) > 2) else sur + n
+            p["full"] = n if (sur and n.startswith(sur) and len(n) > len(sur)) else sur + n
         seen, uniq = {}, []
         for p in ps:
             if p["full"] in seen:
                 seen[p["full"]].setdefault("复", []).append(p); continue
             seen[p["full"]] = p; uniq.append(p)
-        out.append(dict(段=pn, 国=r["国"], 人=uniq, 格=r["格"]))
+        out.append(dict(段=pn, 国=r["国"], 人=uniq, 格=r["格"], 头=[h.rstrip("。") for h in r["头"]]))
     # 定案
     import collections
     cnt = collections.Counter()
@@ -74,7 +85,7 @@ def people(cfg):
             if k in cfg.get("EXIST", {}):
                 p["处理"], p["文件"] = "已有", cfg["EXIST"][k]
             elif k in cfg.get("DEFER", {}):
-                p["处理"], p["文件"], p["备注"] = "待", p["full"], cfg["DEFER"][k]
+                p["处理"], p["文件"], p["备注"] = "待", p.get("文件0") or p["full"], cfg["DEFER"][k]
                 if len(p["full"]) < 2 or r["段"] in cfg.get("SUFFIX_ROWS", ()):
                     p["文件"] = f"{p['full']}（{r['国']}侯）"
             else:
@@ -123,7 +134,7 @@ def run(cfg):
                 continue
             if p["文件"] in old:
                 p["id"] = old[p["文件"]]
-            elif ID.get(p["文件"]):
+            elif ID.get(p["文件"]) and not re.match(r"SJ0(18|19|20|21)-", ID[p["文件"]]):   # 他侯表之同名者非一人
                 p["id"] = ID[p["文件"]]
             else:
                 k += 1
@@ -161,19 +172,20 @@ def run(cfg):
         return None
 
     def colname(k):
-        h = COLS[k]
+        h = COLS[k] if k < len(COLS) else ""
         return "孝武" if h.startswith("建元") else next((x for x in ("高祖", "孝惠", "高后", "孝文", "孝景", "孝武", "元光", "元朔", "元狩", "元鼎", "元封", "太初") if h.startswith(x)), h)
 
     n_new = n_hx = 0
     for r in out:
         pn, guo, ppl = r["段"], r["国"], r["人"]
+        COLS[:] = r["头"]          # 各段表头不同（如惠景间表分孝惠、孝文、孝景三段）
         c = T[pn - 1].split("｜")
         last_col = len(c) - 1 if not COLS[-1].startswith("侯第") else len(c) - 2
         fam_sf = "臣属"
         for i, p in enumerate(ppl):
             first = i == 0
             c0 = max(p["格号"], 2)
-            nxt = next((q for q in ppl[i + 1:] if q["元年"]), None)
+            nxt = ppl[i + 1] if i + 1 < len(ppl) else None
             c1 = nxt["格号"] if nxt else last_col
             span = [k for k in range(c0, c1 + 1) if c[k].strip() and not BARE.match(c[k])]
             locs = ([cell(pn, 1)] if first and c[1].strip() else []) + [cell(pn, k) for k in span]
@@ -195,11 +207,19 @@ def run(cfg):
                     and not nxt["称"].startswith(("封", "复封")):
                 die = dz(nxt["元年"] + 1, f"{nxt['栏']}{nxt['元年文'] or ''}嗣侯元年之前一年",
                          f"表中{nxt['栏']}栏“{nxt['元年文']}，{nxt['称']}元年”，嗣侯元年为前{nxt['元年']}年，则{p['full']}卒于前一年", cell(pn, nxt["格号"]))
-            pj = judge(evs)
             key = (pn, p["full"])
+            if key in cfg.get("DIE", {}):
+                die = cfg["DIE"][key]
+            pj = judge(evs)
+            if cfg.get("身份", {}).get(key):
+                fam_sf_override = cfg["身份"][key]
+            else:
+                fam_sf_override = None
             meta = dict(别称=sorted({f"{guo}侯", f"{guo}{p['谥']}侯"} | set(cfg.get("NAMEALT", {}).get(key, []))), 身份="臣属", 品评="普通", 品评依据类型="无")
             if p["文件"] != p["full"]:
                 meta["姓名"] = p["full"]
+            if first and COLS[-1].startswith("侯第") and c[-1].strip().rstrip("。"):
+                pos = c[-1].strip().rstrip("。")
             if first:
                 meta["身份"] = cfg.get("身份", {}).get(key) or ("宗室" if re.search(r"王子|孝惠子|长公主", c[1]) else "四夷" if re.search(r"匈奴|东胡|归义", c[1])
                                                            else "将领" if re.search(r"将|击|都尉|骑|卒|执盾", c[1]) else "臣属")
@@ -210,6 +230,12 @@ def run(cfg):
                     meta["身份"] = fam_sf
                 rel = re.match(r"^(?:复)?封(.+?)(子|孙|曾孙|弟)", p["称"])
                 meta["备注"] = (f"{rel.group(1)}之{rel.group(2)}，" if rel else "") + f"继{ppl[i - 1]['full']}为{guo}侯" + (f"，谥{p['谥']}" if p["谥"] and p["谥"] != "今" else "")
+            if first and COLS[-1].startswith("侯第") and c[-1].strip().rstrip("。"):
+                meta["备注"] += f"；位次第{pos}"
+            if fam_sf_override:
+                meta["身份"] = fam_sf_override
+            if p.get("补"):
+                meta["备注"] += "（表中无其元年，据纪事句补）"
             if evs:
                 meta["备注"] += "；" + evs[-1][1].rstrip("。")
             if die:
