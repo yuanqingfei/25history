@@ -39,20 +39,24 @@ def main(a):
     for iss in issues():
         items = [(m.group(1), m.group(3), (m.group(4) or "").strip()) for m in LINE.finditer(iss["body"] or "")]
         print(f"#{iss['number']} {iss['title']}：{len(items)} 条")
-        ok, bad = [], []
+        ok, bad, keep, change = [], [], [], []
         for pid, pp, note in items:
             if pid not in ps:
                 bad.append(f"{pid}（无此编号或未立传）"); continue
             cur = ps[pid][1]["品评"]
             act = "维持" if not pp or pp == cur else f"改为{pp}"
             print(f"  {pid} {ps[pid][1]['姓名']}：{cur} → {act}" + (f"（{note}）" if note else ""))
-            if run:
-                n = f"用户（Issue #{iss['number']}）" + (f"：{note}" if note else "")
-                if act == "维持":
-                    caiding.main(["确认", pid, "--说明", n])
-                else:
-                    caiding.main(["改判", pid, pp, "--说明", n])
+            n = f"用户（Issue #{iss['number']}）" + (f"：{note}" if note else "")
+            (keep if act == "维持" else change).append((pid, pp, n))
             ok.append(f"{pid} {ps[pid][1]['姓名']}：{act}")
+        if run:
+            groups = {}
+            for pid, _, n in keep:
+                groups.setdefault(n, []).append(pid)
+            for n, ids in groups.items():      # 维持者按说明分组一次确认
+                caiding.main(["确认", *ids, "--说明", n])
+            for pid, pp, n in change:
+                caiding.main(["改判", pid, pp, "--说明", n])
         if run:
             msg = f"已处理 {len(ok)} 条" + (f"；未能处理：{'、'.join(bad)}" if bad else "") + "。记录见 docs/裁定.tsv。\n\n" + "\n".join(ok)
             gh(f"repos/{REPO}/issues/{iss['number']}/comments", "--input", "-", data={"body": msg})
