@@ -4,7 +4,7 @@
   · 逐国解析历代侯；首封之侯有本传者登记“待立传”，已立传者补互见，其余首封与嗣侯在此立传；
   · 正文为侯功及在位各栏表格，另可传入史记他卷所载事（EXTRA）；
   · 卒年：表中明言“薨”之年，或嗣侯元年之前一年（前侯有谥、非因罪绝而复封者）；
-  · 品评：谋反、杀人（含谋杀、伤人致死）、略人妻、祝诅、禽兽行者恶贼；奸、受赇、谩诈、盗、私铸、枉法、伤人等小人（行事推断）；
+  · 品评：谋反、杀人（含谋杀、杀亲、伤人致死）、略人妻、祝诅、禽兽行（含与姊妹奸）者恶贼；奸、受赇、谩诈、盗、私铸、枉法、伤人、篡死罪、交通淮南等小人（行事推断）；
     不敬、酎金、出界、过律等职事过失仍作普通。
 
 配置键：
@@ -153,10 +153,10 @@ def run(cfg):
 
     def judge(evs):
         for k, s in evs:
-            if re.search(r"谋反|坐反|反，国除|禽兽|杀人|贼杀|谋杀|略人|祝诅|咒诅|伤人二旬内死", s):
+            if re.search(r"谋反|坐反|反，国除|禽兽|杀人|贼杀|谋杀|坐杀|略人|祝诅|咒诅|伤人二旬内死|姊妹奸|与姊奸|与女弟奸", s):
                 return "恶贼", s, k
         for k, s in evs:
-            if re.search(r"奸|受赇|行赇|谩|诈|受淮南王财物|盗|伤人|与淮南王女陵通|争财|枉法|不偿人责|铸白金|买塞外禁物|请求吏|不法|擅繇|听谒|不以实", s):
+            if re.search(r"奸|受赇|行赇|谩|诈|受淮南王财物|盗|伤人|与淮南王女陵通|争财|枉法|不偿人责|铸白金|买塞外禁物|请求吏|不法|擅繇|听谒|不以实|篡死罪|遗淮南书", s):
                 return "小人", s, k
         return None
 
@@ -176,7 +176,7 @@ def run(cfg):
             nxt = next((q for q in ppl[i + 1:] if q["元年"]), None)
             c1 = nxt["格号"] if nxt else last_col
             span = [k for k in range(c0, c1 + 1) if c[k].strip() and not BARE.match(c[k])]
-            locs = ([cell(pn, 1)] if first else []) + [cell(pn, k) for k in span]
+            locs = ([cell(pn, 1)] if first and c[1].strip() else []) + [cell(pn, k) for k in span]
             if p["处理"] == "已有":
                 n_hx += add(p["文件"], *locs); continue
             if p["处理"] == "待":
@@ -204,7 +204,7 @@ def run(cfg):
                 meta["身份"] = cfg.get("身份", {}).get(key) or ("宗室" if re.search(r"王子|孝惠子|长公主", c[1]) else "四夷" if re.search(r"匈奴|东胡|归义", c[1])
                                                            else "将领" if re.search(r"将|击|都尉|骑|卒|执盾", c[1]) else "臣属")
                 fam_sf = meta["身份"]
-                meta["备注"] = f"{c[1].rstrip('。')}；封{guo}侯" + (f"，谥{p['谥']}" if p["谥"] else "")
+                meta["备注"] = (f"{c[1].rstrip('。')}；" if c[1].strip() else "") + f"封{guo}侯" + (f"，谥{p['谥']}" if p["谥"] else "")
             else:
                 if fam_sf in ("宗室", "四夷"):
                     meta["身份"] = fam_sf
