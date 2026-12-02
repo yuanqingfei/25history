@@ -68,12 +68,14 @@ def parse(juan, cols=None):
             continue
         if head is None or len(c) != len(head):
             continue
-        rec = dict(段=pn, 国=c[0].rstrip("。"), 侯功=c[1], 侯第=c[-1], 侯=[], 格=c)
+        rec = dict(段=pn, 国=c[0].strip("。").split("。")[0], 侯功=c[1], 侯第=c[-1], 侯=[], 格=c)
         for k in range(2, len(c) - 1):
-            col = next((r for r in REIGN if head[k].startswith(r)), None)
+            col = "孝武" if head[k].startswith("建元") else next((r for r in REIGN if head[k].startswith(r)), None)
             if not col:
                 continue
-            cell = re.sub(r"侯。+", "侯", c[k])
+            cell = re.sub(r"(侯[^，。]{1,3})。。([^，。]{1,2}元年)", r"\1\2", c[k])
+            cell = re.sub(r"(年[^，。]{0,6}月[^，。]{0,4})。(侯)", r"\1，\2", cell)
+            cell = re.sub(r"侯。+", "侯", cell)
             cell = re.sub(r"侯([^，。]{1,4})。+元年", r"侯\1元年", cell)
             cell = cell.replace("。。元年", "元年")
             cell = re.sub(r"年，(\S{1,3}月)", r"年\1", cell)

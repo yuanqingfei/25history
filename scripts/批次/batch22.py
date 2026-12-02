@@ -68,17 +68,19 @@ EVT = ("坐", "罪", "薨", "反", "国除", "绝", "免", "夺", "诛", "受", 
 def events(p, pn, c0, c1, last):
     """该侯在位诸栏中关于本人的纪事句（末代侯国除之句无名者亦收）"""
     out = []
-    nm = p["名"] if len(p["full"]) > 1 else p["full"]
+    g = p["full"][2:] if p["full"][:2] in ("夏侯", "公孙", "公上", "单父", "昭涉", "司马", "申屠", "阳成") else p["full"][1:] if len(p["full"]) > 1 else p["full"]
+    keys = {p["full"], p["名"]} if len(p["名"]) > 1 else {p["full"]}
+    keys |= {x + y for x in {g, p["名"]} for y in ("坐", "反", "有罪", "薨", "受", "为")} | {"侯" + x for x in {g, p["名"]}}
     for k in range(c0, c1 + 1):
         for s in sentences(T[pn - 1].split("｜")[k]):
-            if (nm in s or (last and k == c1 and not out and "国除" in s)) and any(e in s for e in EVT):
+            if (any(t in s for t in keys) or (last and k == c1 and not out and "国除" in s)) and any(e in s for e in EVT):
                 out.append((k, s))
     return out
 
 
 def judge(evs):
     for k, s in evs:
-        if re.search(r"谋反|以.*反|禽兽|杀人|贼杀|平坐反", s):
+        if re.search(r"谋反|坐反|反，国除|禽兽|杀人|贼杀", s):
             return "恶贼", s, k
     for k, s in evs:
         if re.search(r"奸|受赇|行赇|谩|诈|受淮南王财物|盗", s):
