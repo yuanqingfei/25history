@@ -111,6 +111,10 @@ def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan
     meta.setdefault("校对状态", "据 TLS 中华书局点校本（简体工作文本）；已对校")
     from caiding import load as _cd_load, apply_ruling as _cd_apply   # 用户改判优先于自动品评
     _cd_apply(meta, _cd_load().get(meta.get("id")))
+    from scanreview import merge as _sr_merge   # 全史扫描逐条复核结果（docs/扫描复核.tsv）
+    houshi, huxian, scan_note, _rv = _sr_merge(meta.get("id"), houshi, huxian, scan_note)
+    if _rv and reviewed is None:
+        reviewed = True
     meta["出现卷"] = juans_of([l for l in main if l not in heads] + list(houshi) + list(huxian) + list(pingping))
     meta["已查"] = [first_book, "汉书", "全史"] if first_book == "史记" else [first_book, "全史"]
     path = ROOT / "人物" / first_book / f"{meta['姓名'] if not meta.get('文件名') else meta.pop('文件名')}.md"
