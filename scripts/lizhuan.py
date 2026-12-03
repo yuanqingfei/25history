@@ -97,7 +97,11 @@ def is_yinshu(loc, names=()):
     return k in YINSHU and not (YINSHU[k] & set(names))
 
 
-def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan_note="无"):
+GENERIC_NOTES = ("侯者年表中人，他书多仅见汉书功臣表", "侯者年表中人，他书多仅见汉书诸侯表", "褚先生补表中人", "褚先生补")
+"""以上为批量立传时的统称，并非逐条复核之说明"""
+
+
+def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan_note="无", reviewed=None):
     meta = dict(meta)
     heads = [l for l in main if l.startswith("### ")]
     moved = [l for l in main if l not in heads and (is_theory(l) or is_yinshu(l, [meta.get("姓名", "")] + list(meta.get("别称") or [])))]
@@ -122,8 +126,12 @@ def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan
                     + "---\n" + "\n".join(body) + "\n", encoding="utf-8")
     # 全史扫描
     books, hits, dropped = scan(path)
+    later = lambda xs: len([h for h in xs if h.split('·')[0] not in ("史记", "汉书")])
+    n_hit, n_hs, n_hx = len(hits) + dropped, later(houshi), later(huxian)
+    if reviewed is None:   # 未明言者：收了后世或互见，或写了排除说明，即视为已复核
+        reviewed = bool(n_hs or n_hx or (scan_note and scan_note != "无" and scan_note not in GENERIC_NOTES))
     head["全史扫描"] = {"范围": f"{books[0]}—{books[-1]}（{len(books)}部）" if books else "无",
-                    "命中": len(hits) + dropped, "收入后世": len([h for h in houshi if h.split('·')[0] not in ("史记", "汉书")]),
+                    "命中": n_hit, "收入后世": n_hs, "列入互见": n_hx, "复核": bool(reviewed) or n_hit == 0,
                     "排除": scan_note}
     head = {k: head[k] for k in ORDER if k in head} | {k: v for k, v in head.items() if k not in ORDER}
     path.write_text("---\n" + yaml.dump(head, Dumper=_D, allow_unicode=True, sort_keys=False, width=1000)

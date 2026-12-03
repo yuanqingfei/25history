@@ -59,7 +59,7 @@ def build(out, people, fams, juans, people_index, caiding, yurl, juan_title, jua
             "后世": [_q(q, url) for q in parts.get("后世", [])],
             "品评依据": [_q(q, url) for q in parts.get("品评依据", [])],
             "互见": [_q(q, url) for q in parts.get("互见", [])],
-            "全史扫描": scan,
+            "全史扫描": meta.get("全史扫描") or scan,
             "家族": fam_of.get(pid, []),
             "裁定": ({"处理": rec["处理"], "说明": rec["说明"], "日期": rec["日期"]} if rec and rec["品评"] == meta.get("品评") else None),
         })

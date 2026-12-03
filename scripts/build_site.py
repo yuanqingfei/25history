@@ -220,8 +220,12 @@ def build_people(people, fam_of, depth=1):
             b.append("<h2>附记</h2><div data-pagefind-ignore>")
             b += [f'<div class="note">{k}：{E(str(v))}</div>' for k, v in notes]
             if scan:
-                b.append(f'<div class="note">全史扫描：{E(scan.get("范围", ""))}，命中 {scan.get("命中", "")}，'
-                         f'收入后世 {scan.get("收入后世", "")}，列入互见 {scan.get("列入互见", "")}。排除：{E(str(scan.get("排除", "")))}</div>')
+                if scan.get("复核", True):
+                    b.append(f'<div class="note">全史扫描：{E(scan.get("范围", ""))}，命中 {scan.get("命中", "")}，'
+                             f'收入后世 {scan.get("收入后世", 0)}，列入互见 {scan.get("列入互见", 0)}。排除：{E(str(scan.get("排除", "")))}</div>')
+                else:
+                    b.append(f'<div class="note">全史扫描：{E(scan.get("范围", ""))}，命中 {scan.get("命中", "")}，<b>尚未逐条复核</b>'
+                             f'（命中多为同名异人或字面误中，待复核后收入后世或互见）。</div>')
             b.append(f'<div class="note">已查：{E("、".join(meta.get("已查") or []))}。校对状态：{E(meta.get("校对状态", ""))}</div></div>')
         b.append(f'<p class="sub" data-pagefind-ignore>源文件：<a href="https://github.com/yuanqingfei/25history/blob/main/{E(path.relative_to(ROOT).as_posix())}">'
                  f'{E(path.relative_to(ROOT).as_posix())}</a></p>')

@@ -81,7 +81,7 @@ def die(year, 纪年, 推算, *locs, q=False, born=None):
     return {"生": born, "卒": dz(year, 纪年, 推算, *locs, q=q)}
 
 
-def W(nm, meta, main, pingping=(), huxian=(), houshi=(), 时代="", first="史记", qh=False, scan_note="无"):
+def W(nm, meta, main, pingping=(), huxian=(), houshi=(), 时代="", first="史记", qh=False, scan_note="无", reviewed=None):
     meta = dict(meta)
     meta = dict(id=ID[nm], 姓名=meta.pop("姓名", nm.split("（")[0]), 时代=时代, **meta)
     if "（" in nm:
@@ -90,6 +90,6 @@ def W(nm, meta, main, pingping=(), huxian=(), houshi=(), 时代="", first="史�
         meta["备注"] = QH + ("。" + meta["备注"] if meta.get("备注") else "")
     assert meta.get("身份") not in (None, "?"), f"{nm}：身份未填"
     p = write_person(first, meta, main=list(main), houshi=list(houshi), pingping=list(pingping),
-                     huxian=list(huxian), scan_note=scan_note)
+                     huxian=list(huxian), scan_note=scan_note, reviewed=reviewed)
     built[meta["id"]] = str(p.relative_to(p.parents[2]))
     return p
