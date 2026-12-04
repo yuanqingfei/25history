@@ -7,11 +7,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .cache sources
 
+# tls-texts 上游 2026-12-03（512d879）删去 data/KR/KR2/KR2a/ 下的旧格式文本，改为 data/tls/ 下另一种切分的本子，
+# 与本项目的段落编号不合，故固定在删除前的一次提交。
+TLS_PIN=69af2d20940808b8e83a04578b65666dafea7c9e
 tls() { # $1=KR编号 $2=书名
   D=.cache/tls-texts
   if [ ! -d "$D/.git" ]; then
-    git clone -q --depth 1 --filter=blob:none --sparse https://github.com/tls-kr/tls-texts "$D"
+    git clone -q --filter=blob:none --sparse --no-checkout https://github.com/tls-kr/tls-texts "$D"
     git -C "$D" sparse-checkout set --no-cone "/LICENSE.md"
+    git -C "$D" checkout -q "$TLS_PIN"
   fi
   git -C "$D" sparse-checkout add "/data/KR/KR2/KR2a/$1.xml"
   python3 -I scripts/import_tls.py "$D/data/KR/KR2/KR2a/$1.xml" "$2"
