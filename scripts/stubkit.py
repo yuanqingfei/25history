@@ -8,6 +8,7 @@
   NB(年, 栏)                               史记年表中公元某年某栏（栏名如“周”“秦”“齐”，或列号）
   dz(年, 原文纪年, 推算, *依据, q=False)    一个生卒端点；die(...) 只有卒年
 """
+import re
 import sys
 from pathlib import Path
 
@@ -94,3 +95,17 @@ def W(nm, meta, main, pingping=(), huxian=(), houshi=(), 时代="", first="史�
                      huxian=list(huxian), scan_note=scan_note, reviewed=reviewed)
     built[meta["id"]] = str(p.relative_to(p.parents[2]))
     return p
+
+
+def NBR(y1, y2, guo):
+    """年表某国栏 y1—y2 年（公元前，y1>y2）间有记事（非单纯年数）的单元格定位符"""
+    out = []
+    for y in range(y1, y2 - 1, -1):
+        try:
+            loc = NB(y, guo)
+        except Exception:
+            continue
+        t = loc.split("｜", 1)[1]
+        if re.sub(r"^[一二三四五六七八九十]+", "", t).strip("。"):
+            out.append(loc)
+    return out
