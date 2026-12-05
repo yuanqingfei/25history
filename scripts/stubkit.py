@@ -109,3 +109,28 @@ def NBR(y1, y2, guo):
         if re.sub(r"^[一二三四五六七八九十]+", "", t).strip("。"):
             out.append(loc)
     return out
+
+
+def XJ(*names, own, skip=(), juans=None):
+    """史记他卷（除本卷 own 及 skip）中含任一称谓的段，每段取含该称谓的一句，作互见"""
+    out = []
+    for j in (juans or range(1, 131)):
+        j = str(j)
+        if j == str(own) or j in tuple(map(str, skip)):
+            continue
+        for i, para in enumerate(juan_paras("史记", j), 1):
+            for nm in names:
+                if nm in para:
+                    out.append(S("史记", j, i, nm)); break
+    return out
+
+
+def Y15(year, k):
+    """六国年表（卷15）某年一行中含 k 的单元格定位符"""
+    for n, row in enumerate(juan_paras("史记", "15"), 1):
+        c = row.split("｜")
+        if c[0] == str(year):
+            for x in c:
+                if k in x:
+                    return L("史记", "15", n, x)
+    raise KeyError((year, k))
