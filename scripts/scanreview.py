@@ -9,6 +9,11 @@
 用法：
   lizhuan.write_person 生成文件时自动读取（重跑批次不会丢失复核结果）；
   python3 scripts/scanreview.py      把表中结果补进现有人物文件（可重复运行），之后运行 reanchor.py。
+
+立传后复核新人物（两步）：
+  python3 scripts/scanreview.py 列出 SJ032          列出编号以 SJ032 开头、尚未复核者的全部命中（带序号）
+  python3 scripts/scanreview.py 决定 决定.txt        按决定文件写入本表并补进人物文件
+决定文件每行一人：“编号 互见 0,3 ; 后世 1,2” 或 “编号 无”（命中全不收）；序号即“列出”所示序号。
 """
 import re
 import sys
@@ -155,5 +160,82 @@ def main():
     print("更新", n, "个文件；表中未找到文件者", len(miss), miss[:10])
 
 
-if __name__ == "__main__":
+def _person(pid):
+    for f in sorted((ROOT / "人物").glob("*/*.md")):
+        t = f.read_text(encoding="utf-8")
+        if re.search(rf"^id: {re.escape(pid)}$", t, re.M):
+            return f, t
+    raise KeyError(pid)
+
+
+def _meta(t):
+    import yaml
+    return yaml.safe_load(t.split("---\n")[1])
+
+
+def _als(m):
+    return [a for a in [m["姓名"].split("（")[0]] + list(m.get("别称") or []) + list(m.get("检索词") or []) if a and len(a) >= 2]
+
+
+def list_todo(prefix):
+    from scan import scan
+    for f in sorted((ROOT / "人物").glob("*/*.md")):
+        t = f.read_text(encoding="utf-8")
+        m = re.search(r"^id: (\S+)", t, re.M)
+        if not m or not m.group(1).startswith(prefix):
+            continue
+        meta = _meta(t); sc = meta.get("全史扫描") or {}
+        if not isinstance(sc, dict) or sc.get("复核") is not False or not sc.get("命中"):
+            continue
+        _, hits, _ = scan(f)
+        als = _als(meta)
+        print(f"## {meta['id']} {meta['姓名']}（{meta.get('时代', '')}）{(meta.get('备注') or '')[:40]}")
+        for i, (b, j, pn, _t, x) in enumerate(hits):
+            k = min([x.find(a) for a in als if a in x] or [0])
+            print(f"{i}|{b}{j}·{pn}|{x[max(0, k - 28):k + 34]}")
+
+
+def decide(path):
+    from scan import scan
+    rows = {}
+    for ln in Path(path).read_text(encoding="utf-8").splitlines():
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        pid, rest = ln.split(None, 1)
+        f, t = _person(pid); meta = _meta(t)
+        sel = {"后世": [], "互见": []}
+        if rest.strip() != "无":
+            for part in rest.split(";"):
+                k, v = part.split()
+                sel[k] += [int(x) for x in v.split(",")]
+        _, hits, _ = scan(f)
+        als = _als(meta); out = []
+        for k in ("互见", "后世"):
+            for i in sel[k]:
+                b, j, pn, _t, x = hits[i]
+                if len(x) > 120:
+                    kk = min([x.find(a) for a in als if a in x] or [0])
+                    x = x[max(0, kk - 40):kk + 50]
+                out.append([pid, meta["姓名"], k, f"{b}·{j}·{pn}｜{x}", ""])
+        note = "全史命中逐条看过，" + ("其余" if out else "") + "皆同名异人、字面误中或泛泛引用"
+        out.append([pid, meta["姓名"], "排除", "", note])
+        rows[pid] = out
+    lines = TSV.read_text(encoding="utf-8").splitlines() if TSV.exists() else []
+    keep = [l for l in lines if l.split("\t")[0] not in rows]
+    for out in rows.values():
+        keep += ["\t".join(str(c).replace("\t", " ") for c in r) for r in out]
+    TSV.write_text("\n".join(keep) + "\n", encoding="utf-8")
+    load.cache_clear()
+    print("写入复核表", len(rows), "人")
     main()
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "scripts"))
+    if len(sys.argv) > 2 and sys.argv[1] == "列出":
+        list_todo(sys.argv[2])
+    elif len(sys.argv) > 2 and sys.argv[1] == "决定":
+        decide(sys.argv[2])
+    else:
+        main()

@@ -15,7 +15,7 @@ CM = citation_map()
 
 REQUIRED = ["id", "姓名", "身份", "品评", "品评依据类型", "出现卷", "校对状态"]
 身份 = {"帝王", "国王", "后妃", "宗室", "臣属", "将领", "士民", "妇女", "四夷", "方外", "其他"}
-品评 = {"圣人", "君子", "普通", "小人", "恶贼"}
+品评 = {"圣人", "君子", "普通", "小人", "恶贼", "未评"}
 依据类型 = ["类传归属", "史臣论赞", "史家叙评", "书中人物评语", "行事推断", "无"]
 LEIZHUAN = {}
 for ln in (ROOT / "scripts" / "leizhuan.tsv").read_text(encoding="utf-8").splitlines():
@@ -103,8 +103,8 @@ def verify_person(path, meta, body, errs):
             errs.append(f"{path}: {k}年早于共和元年（前841年），按规定应留空，在附记中注明“共和以前，年代不可确考”")
     if meta.get("品评") == "圣人" and t in ("行事推断", "无"):
         errs.append(f"{path}: 品评为“圣人”必须有史书明文依据，依据类型不能是“{t}”")
-    if t == "无" and meta.get("品评") != "普通":
-        errs.append(f"{path}: 依据类型为“无”时品评只能是普通")
+    if t == "无" and meta.get("品评") not in ("普通", "未评"):
+        errs.append(f"{path}: 依据类型为“无”时品评只能是普通或未评")
     from reanchor import split_section
     if t != "无" and not split_section(body, "品评依据")[1]:
         errs.append(f"{path}: 缺少品评依据（正文末尾“## 品评依据”一节）")

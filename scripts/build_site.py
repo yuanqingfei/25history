@@ -106,7 +106,7 @@ ul.plain{padding-left:1.2em}ul.plain li{margin:4px 0}
 details{margin:6px 0;font-size:14px;color:#555}summary{cursor:pointer}
 .note{font-size:14px;color:#555;background:#f3eee4;padding:8px 12px;border-radius:4px;margin:6px 0}
 .tag{display:inline-block;padding:0 8px;border-radius:10px;font-size:13px;background:#efe6d8;margin-right:4px}
-.tag.圣人{background:#f5e6a8}.tag.君子{background:#dfeedd}.tag.小人{background:#f6e2c9}.tag.恶贼{background:#f3d0cb}
+.tag.圣人{background:#f5e6a8}.tag.君子{background:#dfeedd}.tag.小人{background:#f6e2c9}.tag.恶贼{background:#f3d0cb}.tag.未评{background:#eeeeee;color:#777}
 .para{margin:0 0 14px;padding:8px 12px;background:var(--card);border:1px solid transparent}
 .para:target{border-color:var(--accent);background:#fff8e8}
 .pn{font-size:13px;color:var(--muted);margin-right:6px}.pg{font-size:12px;color:#aaa;margin-right:6px}
@@ -455,7 +455,7 @@ render();})();</script>""")
 PEOPLE_JS = r"""
 (function(){
 var D,C={},F={"书":"","卷":"","时代":"","立传":new Set(["已立传"]),"品评":new Set(),"身份":new Set(),"依据":new Set()},Q="",SORT="juan",N=200;
-var PP=["圣人","君子","普通","小人","恶贼"],SF=["帝王","国王","后妃","宗室","臣属","将领","士民","妇女","四夷","方外","其他"],YJ=["类传归属","史臣论赞","史家叙评","书中人物评语","行事推断","无"];
+var PP=["圣人","君子","普通","小人","恶贼","未评"],SF=["帝王","国王","后妃","宗室","臣属","将领","士民","妇女","四夷","方外","其他"],YJ=["类传归属","史臣论赞","史家叙评","书中人物评语","行事推断","无"];
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function v(r,k){if(k=="卷")return r[C["书"]]+"|"+r[C["卷"]];var x=r[C[k]];return k=="立传"?(x?"已立传":"未立传"):x}
