@@ -108,7 +108,9 @@ def family_block(path: Path, meta, pf=None, names=None):
                 a, b = (o, m) if gen(o) < gen(m) else (m, o)
                 edges.append(f'  {nid(a["id"])} -.-> {nid(b["id"])}')
             else:
-                edges.append(f'  {nid(m["id"])} -. {r["关系"]} .-> {nid(o["id"])}')
+                # 箭头由长辈指向晚辈：关系写的是对象之于本人，对象为祖、父辈时反向
+                a, b = (o, m) if re.match(r"^(父|母|远祖|始祖|先祖|祖|曾祖|高祖)", r["关系"]) else (m, o)
+                edges.append(f'  {nid(a["id"])} -. {r["关系"]} .-> {nid(b["id"])}')
         label = m["姓名"] + "".join(f"<br/><small>{x}</small>" for x in extra)
         lines.append(f'  {nid(m["id"])}["{label}"]')
         if shenfen.get(m["id"]) == "帝王":
