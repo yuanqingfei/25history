@@ -14,8 +14,11 @@ BEGIN, END = "<!-- 自动生成：开始（勿手改，运行 scripts/reanchor.p
 BLOCK = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n?", re.S)
 
 
+_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def load_meta(p: Path):
-    return yaml.safe_load(p.read_text(encoding="utf-8").split("---\n", 2)[1])
+    return yaml.load(p.read_text(encoding="utf-8").split("---\n", 2)[1], Loader=_Loader)
 
 
 def person_files():
@@ -38,9 +41,16 @@ def roster():
     return out
 
 
+_FAM = {}
+
+
 def families():
-    """[(家族文件, meta)]"""
-    return [(p, load_meta(p)) for p in sorted((ROOT / "家族").glob("*.md"))]
+    """[(家族文件, meta)]。按文件修改时间缓存：每个人物的信息栏都要查一遍家族，不缓存会反复解析全部家族文件"""
+    ps = sorted((ROOT / "家族").glob("*.md"))
+    key = tuple((p, p.stat().st_mtime_ns) for p in ps)
+    if _FAM.get("key") != key:
+        _FAM["key"], _FAM["val"] = key, [(p, load_meta(p)) for p in ps]
+    return _FAM["val"]
 
 
 def rel(src: Path, dst: Path):
