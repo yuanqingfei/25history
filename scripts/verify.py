@@ -217,7 +217,9 @@ def main(args):
     warns = duijiao_warnings(files)
     for w in warns:
         print("警告 " + w)
-    print("\n".join(errs + [f"校验 {len(files)} 个文件，错误 {len(errs)} 处，对校警告 {len(warns)} 条"]))
+    import re as _re
+    paras = {m.group(1) for w in warns if (m := _re.search(r"引文 (\S+?) 所在段", w))}
+    print("\n".join(errs + [f"校验 {len(files)} 个文件，错误 {len(errs)} 处，对校警告 {len(warns)} 条（涉及原文 {len(paras)} 段）"]))
     return 1 if errs else 0
 
 
