@@ -112,6 +112,7 @@ details{margin:6px 0;font-size:14px;color:#555}summary{cursor:pointer}
 .pn{font-size:13px;color:var(--muted);margin-right:6px}.pg{font-size:12px;color:#aaa;margin-right:6px}
 .cites{font-size:14px;margin-top:4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px;border-bottom:1px solid var(--line)}.tab{background:none;border:1px solid var(--line);border-bottom:none;border-radius:6px 6px 0 0;padding:6px 14px;font:inherit;cursor:pointer;color:inherit}.tab.on{background:var(--card);font-weight:600}.pane h2{display:none}h3.xing{margin:18px 0 8px;font-size:16px}
 .card{background:var(--card);border:1px solid var(--line);padding:10px 14px;border-radius:6px}
 .big{font-size:28px;font-weight:700;color:var(--accent)}
 table.list{border-collapse:collapse;width:100%;font-size:15px;background:var(--card)}
@@ -372,9 +373,69 @@ def build_lists(people, fams, names):
         (OUT / "list" / f"{old}.html").write_text(f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=index.html{hash_}">'
                                                   f'<a href="index.html">人物</a>', encoding="utf-8")
 
-    b = ["<h1>家族</h1><div class=grid>"] + [f'<div class=card><a href="../f/{E(fp.stem)}.html">{E(fp.stem)}</a>'
-         f'<br><span class=sub>{len(m.get("成员") or [])} 人</span></div>' for fp, m, _ in fams] + ["</div>"]
+    groups = collections.OrderedDict((g, []) for g, _ in FAM_ERAS)
+    for fp, m, _ in fams:
+        g, k = fam_era(m.get("时代") or "")
+        groups[g].append((k, fp.stem, fp, m))
+    tabs, panes = [], []
+    for i, (g, items) in enumerate((g, v) for g, v in groups.items() if v):
+        tid = f"t{i}"
+        tabs.append(f'<button class=tab data-t="{tid}">{E(g)}<span class=sub> {len(items)}</span></button>')
+        card = lambda fp, m: (f'<div class=card><a href="../f/{E(fp.stem)}.html">{E(fp.stem)}</a>'
+                              f'<br><span class=sub>{E(m.get("时代") or "")} · {len(m.get("成员") or [])} 人</span></div>')
+        items = sorted(items, key=lambda x: (x[0], x[1]))
+        if g == "先秦":   # 先秦再按姓分组：上古八大姓在前，其余有姓者次之，姓不详者殿后
+            by = collections.defaultdict(list)
+            for _, _, fp, m in items:
+                by[fam_xing(fp.stem)].append(card(fp, m))
+            order = sorted(by, key=lambda x: (XING_ORDER.index(x) if x in XING_ORDER else 50 if x != "姓不详" else 99, x))
+            inner = "".join(f'<h3 class=xing>{E(x)}<span class=sub> {len(by[x])}</span></h3><div class=grid>' + "".join(by[x]) + "</div>" for x in order)
+        else:
+            inner = "<div class=grid>" + "".join(card(fp, m) for _, _, fp, m in items) + "</div>"
+        panes.append(f'<section class=pane id="{tid}"><h2>{E(g)}</h2>' + inner + "</section>")
+    b = ["<h1>家族</h1>", '<div class=tabs>' + "".join(tabs) + "</div>"] + panes + [FAM_TABS_JS]
     (OUT / "list" / "families.html").write_text(page("家族", "\n".join(b), 1, index=False), encoding="utf-8")
+
+
+# 家族页分组：按家族“时代”起点所属的大时期（起点在秦、战国末及以后者归秦汉）
+FAM_ERAS = [("先秦", ("上古", "五帝", "尧", "舜", "夏", "商", "殷", "西周", "东周", "周", "春秋", "战国")),
+            ("秦汉", ("战国末", "秦", "西汉", "汉", "新", "东汉")),
+            ("三国两晋南北朝", ("三国", "魏", "蜀", "吴", "西晋", "东晋", "晋", "南朝", "北朝", "宋", "齐", "梁", "陈", "北魏", "东魏", "西魏", "北齐", "北周")),
+            ("隋唐五代", ("隋", "唐", "五代")),
+            ("宋辽金元", ("北宋", "南宋", "辽", "金", "元")),
+            ("明清", ("明", "清")),
+            ("其他", ())]
+
+
+XING_ORDER = ["姬姓", "姜姓", "姒姓", "嬴姓", "妘姓", "妫姓", "姚姓", "姞姓"]   # 上古八大姓
+
+
+def fam_xing(stem):
+    """家族名括注中的姓（如“周（姬姓）”→姬姓；“芈（宣太后）”→芈姓）；无则“姓不详”"""
+    m = re.search(r"（(.)姓）", stem)
+    if m:
+        return m.group(1) + "姓"
+    if stem.startswith("芈"):
+        return "芈姓"
+    return "姓不详"
+
+
+def fam_era(sd):
+    """家族“时代”字段 → (大时期, 排序键)。取起点（“—”前），按最长前缀匹配"""
+    start = sd.split("—")[0].strip()
+    best = None
+    for gi, (g, keys) in enumerate(FAM_ERAS):
+        for ki, k in enumerate(keys):
+            if start.startswith(k) and (best is None or len(k) > best[2]):
+                best = (g, (gi, ki), len(k))
+    return (best[0], best[1]) if best else ("其他", (len(FAM_ERAS), 0))
+
+
+FAM_TABS_JS = """<script>(function(){var bs=document.querySelectorAll('.tabs .tab'),ps=document.querySelectorAll('.pane');
+function show(id){if(!document.getElementById(id))id=bs[0].dataset.t;bs.forEach(function(b){b.classList.toggle('on',b.dataset.t==id)});
+ps.forEach(function(p){p.hidden=p.id!=id});}
+bs.forEach(function(b){b.onclick=function(){history.replaceState(null,'','#'+b.dataset.t);show(b.dataset.t)}});
+show(location.hash.slice(1));})();</script>"""
 
 
 CAIDING = {}
