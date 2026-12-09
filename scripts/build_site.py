@@ -334,7 +334,8 @@ def build_lists(people, fams, names):
         book, juan = id_loc(pid)
         rows.append([pid, meta["姓名"], "、".join(meta.get("别称") or []), meta.get("时代", ""), meta.get("身份", ""), meta.get("品评", ""),
                      meta.get("品评依据类型", ""), book, juan, (sz.get("生") or {}).get("公元", "") if sz.get("生") else "",
-                     (sz.get("卒") or {}).get("公元", "") if sz.get("卒") else "", year_of(sz.get("卒")) if sz.get("卒") else None, 1, ""])
+                     (sz.get("卒") or {}).get("公元", "") if sz.get("卒") else "", year_of(sz.get("卒")) if sz.get("卒") else None, 1, "",
+                     period(meta.get("时代", ""))])
     seen = set(built)
     for t in sorted((ROOT / "人物").rglob("_*人物表.tsv")):
         for ln in t.read_text(encoding="utf-8").splitlines()[1:]:
@@ -345,12 +346,12 @@ def build_lists(people, fams, names):
                 continue
             seen.add(c[0])
             book, juan = id_loc(c[0])
-            rows.append([c[0], c[1], c[2].replace(c[1], "").strip("、"), "", "", "", "", book, juan, "", "", None, 0, c[3]])
+            rows.append([c[0], c[1], c[2].replace(c[1], "").strip("、"), "", "", "", "", book, juan, "", "", None, 0, c[3], ""])
     titles = {}
     for r in rows:
         titles.setdefault(r[7], {})[r[8]] = juan_title(r[7], r[8])
-    data = {"cols": ["id", "名", "别称", "时代", "身份", "品评", "依据", "书", "卷", "生", "卒", "卒年", "立传", "备注"],
-            "rows": rows, "titles": titles, "books": [b for b in BOOKS.values() if b in titles]}
+    data = {"cols": ["id", "名", "别称", "时代", "身份", "品评", "依据", "书", "卷", "生", "卒", "卒年", "立传", "备注", "时期"],
+            "rows": rows, "periods": [p for p in PERIODS if any(r[14] == p for r in rows)] + sorted({r[14] for r in rows} - set(PERIODS) - {""}), "titles": titles, "books": [b for b in BOOKS.values() if b in titles]}
     (OUT / "list" / "people.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     body = """<h1>人物</h1>
 <div id=pf>
@@ -395,6 +396,24 @@ def build_lists(people, fams, names):
         panes.append(f'<section class=pane id="{tid}"><h2>{E(g)}</h2>' + inner + "</section>")
     b = ["<h1>家族</h1>", '<div class=tabs>' + "".join(tabs) + "</div>"] + panes + [FAM_TABS_JS]
     (OUT / "list" / "families.html").write_text(page("家族", "\n".join(b), 1, index=False), encoding="utf-8")
+
+
+# 人物筛选的“时期”：把人物“时代”字段（如“西汉文景时”“秦末楚汉之际—西汉初”）按起点归并到朝代级时期，便于筛选
+PERIODS = ["上古", "五帝", "夏", "商", "西周", "东周", "春秋", "战国", "秦", "秦末楚汉之际", "西汉", "新", "东汉", "三国", "西晋", "东晋",
+           "南北朝", "隋", "唐", "五代十国", "北宋", "南宋", "辽", "金", "元", "明", "清"]
+PERIOD_ALIAS = {"尧": "五帝", "舜": "五帝", "殷": "商", "秦末": "秦末楚汉之际", "秦汉之际": "秦末楚汉之际", "楚汉之际": "秦末楚汉之际",
+                "汉": "西汉", "刘宋": "南北朝", "南朝": "南北朝", "北朝": "南北朝", "北魏": "南北朝", "五代": "五代十国"}
+
+
+def period(sd):
+    start = (sd or "").split("—")[0].strip()
+    if not start:
+        return ""
+    keys = sorted(list(PERIODS) + list(PERIOD_ALIAS), key=len, reverse=True)
+    for k in keys:
+        if start.startswith(k):
+            return PERIOD_ALIAS.get(k, k)
+    return start
 
 
 # 家族页分组：按家族“时代”起点所属的大时期（起点在秦、战国末及以后者归秦汉）
@@ -519,7 +538,7 @@ var D,C={},F={"书":"","卷":"","时代":"","立传":new Set(["已立传"]),"品
 var PP=["圣人","君子","普通","小人","恶贼","未评"],SF=["帝王","国王","后妃","宗室","臣属","将领","士民","妇女","四夷","方外","其他"],YJ=["类传归属","史臣论赞","史家叙评","书中人物评语","行事推断","无"];
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function v(r,k){if(k=="卷")return r[C["书"]]+"|"+r[C["卷"]];var x=r[C[k]];return k=="立传"?(x?"已立传":"未立传"):x}
+function v(r,k){if(k=="卷")return r[C["书"]]+"|"+r[C["卷"]];if(k=="时代")return r[C["时期"]];var x=r[C[k]];return k=="立传"?(x?"已立传":"未立传"):x}
 function t2(s){return (window.t2s?t2s(s):s).toLowerCase()}
 function match(r,skip){
   if(Q){var h=t2(r[0]+" "+r[1]+" "+r[2]);if(h.indexOf(Q)<0)return false}
@@ -556,10 +575,8 @@ function render(){
   var c=counts("卷"),s=$("f-卷"),seenj={},opts=[];
   D.rows.slice().sort(function(a,b){return cmp(juanKey(a),juanKey(b))}).forEach(function(r){var j=r[C["卷"]];if((!F["书"]||r[C["书"]]==F["书"])&&!seenj[r[C["书"]]+j]){seenj[r[C["书"]]+j]=1;var key=r[C["书"]]+"|"+j;if(c[key]||F["卷"]==key)opts.push([r[C["书"]],j])}});
   s.innerHTML='<option value="">全部卷</option>'+opts.map(function(o){var key=o[0]+"|"+o[1];return '<option value="'+esc(key)+'"'+(F["卷"]==key?" selected":"")+">"+(F["书"]?"":esc(o[0])+"·")+"卷"+esc(o[1])+" "+esc((D.titles[o[0]]||{})[o[1]]||"")+"（"+(c[key]||0)+"）</option>"}).join("");
-  var ts=Object.keys(counts("时代")).filter(function(x){return x});
-  ts.sort(function(a,b){var ya=minYear(a),yb=minYear(b);return ya-yb});sel("时代","全部时代",ts);
+  sel("时代","全部时代",D.periods);
   save()}
-var MY={};function minYear(t){if(t in MY)return MY[t];var m=1e9,o=0;D.rows.forEach(function(r){if(r[C["时代"]]==t){var k=juanKey(r);var x=k[0]*1000+k[1];if(x<m)m=x}});return MY[t]=m}
 function save(){var p=new URLSearchParams();if(Q)p.set("q",$("q").value);["书","卷","时代"].forEach(function(k){if(F[k])p.set(k,F[k])});
   ["立传","品评","身份","依据"].forEach(function(k){if(F[k].size)p.set(k,[...F[k]].join(","))});if(SORT!="juan")p.set("sort",SORT);
   var s=p.toString();history.replaceState(null,"",s?"#"+s:location.pathname)}
