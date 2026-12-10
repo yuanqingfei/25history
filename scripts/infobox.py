@@ -72,6 +72,7 @@ def info_block(path: Path, meta, fams=None):
 
 
 SAME_GEN = {"夫", "妻", "妃", "兄", "弟", "姊", "妹", "庶兄", "庶弟"}
+COLLATERAL = re.compile(r"^(季父|叔|伯父|从|舅|姑|姨|妻父|兄子|弟子|甥|侄|婿|壻)")
 
 
 def family_block(path: Path, meta, pf=None, names=None):
@@ -110,7 +111,8 @@ def family_block(path: Path, meta, pf=None, names=None):
             o = ids.get(r.get("对象"))
             if not o:
                 continue
-            if r["关系"] in SAME_GEN or (gen(m) is not None and gen(m) == gen(o)):
+            # 旁系（叔伯、舅、姑、从亲、姻亲）只写在名下，不画连线：线只表示直系传承
+            if r["关系"] in SAME_GEN or (gen(m) is not None and gen(m) == gen(o)) or COLLATERAL.match(r["关系"]):
                 extra.append(f'{r["关系"]}：{o["姓名"]}')
             elif gen(m) is not None and gen(o) is not None:
                 # 两端世代已知：关系写进节点，连线不带文字（带文字的连线会多占一层），由长辈指向晚辈
