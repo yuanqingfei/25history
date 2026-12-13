@@ -61,6 +61,8 @@ def hx_juan(book, juan, skip=(), extra_skip_names=(), dry=False):
                 bk, stem = next(iter(idx[n]))
                 if len(n) == 2 and all(t[m.end():m.end() + 1] in ("侯", "君") for m in re.finditer(n, t)):
                     continue   # “成信侯”之类封号
+                if len(n) == 2 and n.endswith("帝") and all(m.start() > 0 and re.match(r"[一-鿿]", t[m.start() - 1]) for m in re.finditer(n, t)):
+                    continue   # “南武帝”中的“武帝”
                 t = t.replace(n, "□" * len(n))
                 if stem in skip or stem in seen:
                     continue
