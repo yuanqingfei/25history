@@ -147,15 +147,25 @@ def family_block(path: Path, meta, pf=None, names=None):
             lines.append(f"  {nid(m['id'])} ~~~ G{g + 1}".replace("G-", "Gm"))
         if m.get("父") in ids:
             edges.append(f'  {nid(m["父"])} --> {nid(m["id"])}')
-        elif m.get("母") in ids:
-            edges.append(f'  {nid(m["母"])} --> {nid(m["id"])}')
+        if m.get("母") in ids:   # 母系连线另着颜色（见下 linkStyle）
+            edges.append(f'  {nid(m["母"])} --> {nid(m["id"])}  %%母')
     lines += edges
+    # mermaid 的 linkStyle 按连线（含不可见的 ~~~）出现次序编号
+    k, mu = 0, []
+    for ln in lines:
+        if re.search(r"(-->|-\.->|-\. .* \.->|~~~)", ln):
+            if ln.endswith("%%母"):
+                mu.append(str(k))
+            k += 1
+    lines = [ln[:-len("  %%母")] if ln.endswith("  %%母") else ln for ln in lines]
+    if mu:
+        lines.append(f"  linkStyle {','.join(mu)} stroke:#d0587e,stroke-width:1.5px")
     if di:
         lines.append("  class " + ",".join(di) + " di")
     if wei:
         lines.append("  class " + ",".join(wei) + " wei")
     lines.append("```")
-    note = "图例：金色为帝王；灰色为尚未立传；同一水平线为同一世代；名字下方的小字“称谓：某人”表示某人是本人的该称谓（如“夫：大业”即大业是其夫，“高祖：若木”即若木是其高祖）；虚线为世数未定或隔代的关系。"
+    note = "图例：金色为帝王；灰色为尚未立传；同一水平线为同一世代；名字下方的小字“称谓：某人”表示某人是本人的该称谓（如“夫：大业”即大业是其夫，“高祖：若木”即若木是其高祖）；黑线连父、红线连母；虚线为推定、世数未定或隔代的关系。"
     table = ["| 世代 | 成员 | 关系 |", "|---|---|---|"]
     for m in sorted(mem, key=lambda m: (gen(m) is None, gen(m) or 0)):
         p = pf.get(m["id"])
