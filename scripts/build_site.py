@@ -391,8 +391,12 @@ def build_lists(people, fams, names):
                 by[fam_xing(fp.stem)].append(card(fp, m))
             order = sorted(by, key=lambda x: (XING_ORDER.index(x) if x in XING_ORDER else 50 if x != "姓不详" else 99, x))
             inner = "".join(f'<h3 class=xing>{E(x)}<span class=sub> {len(by[x])}</span></h3><div class=grid>' + "".join(by[x]) + "</div>" for x in order)
-        else:
-            inner = "<div class=grid>" + "".join(card(fp, m) for _, _, fp, m in items) + "</div>"
+        else:   # 秦汉以后按家族类别分组（docs/家族分类.tsv），未登记者殿后
+            by = collections.defaultdict(list)
+            for _, _, fp, m in items:
+                by[FAM_CAT.get(fp.stem, "未分类")].append(card(fp, m))
+            order = sorted(by, key=lambda x: (FAM_CAT_ORDER.index(x) if x in FAM_CAT_ORDER else 50, x))
+            inner = "".join(f'<h3 class=xing>{E(x)}<span class=sub> {len(by[x])}</span></h3><div class=grid>' + "".join(by[x]) + "</div>" for x in order)
         panes.append(f'<section class=pane id="{tid}"><h2>{E(g)}</h2>' + inner + "</section>")
     b = ["<h1>家族</h1>", '<div class=tabs>' + "".join(tabs) + "</div>"] + panes + [FAM_TABS_JS]
     (OUT / "list" / "families.html").write_text(page("家族", "\n".join(b), 1, index=False), encoding="utf-8")
@@ -424,6 +428,16 @@ FAM_ERAS = [("先秦", ("上古", "五帝", "尧", "舜", "夏", "商", "殷", "
             ("宋辽金元", ("北宋", "南宋", "辽", "金", "元")),
             ("明清", ("明", "清")),
             ("其他", ())]
+
+
+FAM_CAT_ORDER = ["皇室宗室", "外戚", "群雄与异姓王", "开国功臣", "将相臣僚", "四夷", "士民"]
+FAM_CAT = {}
+_fc = ROOT / "docs" / "家族分类.tsv"
+if _fc.exists():
+    for _l in _fc.read_text(encoding="utf-8").splitlines():
+        _c = _l.split("\t")
+        if len(_c) >= 2 and not _l.startswith("#") and _c[0] != "家族":
+            FAM_CAT[_c[0]] = _c[1]
 
 
 XING_ORDER = ["姬姓", "姜姓", "姒姓", "嬴姓", "妘姓", "妫姓", "姚姓", "姞姓"]   # 上古八大姓

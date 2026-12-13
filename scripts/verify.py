@@ -163,6 +163,9 @@ def verify_file(path):
     if "人物" in path.parts:
         verify_person(path, meta, body, errs)
     if "家族" in path.parts:
+        import build_site as _bs
+        if _bs.fam_era(meta.get("时代") or "")[0] != "先秦" and path.stem not in _bs.FAM_CAT:
+            errs.append(f"{path}: 秦汉以后的家族须在 docs/家族分类.tsv 登记类别（{'、'.join(_bs.FAM_CAT_ORDER)}）")
         for mem in meta.get("成员") or []:
             if mem.get("id") not in KNOWN_IDS:
                 errs.append(f"{path}: 成员 {mem.get('姓名')} 的编号 {mem.get('id')} 不在任何人物表中")
