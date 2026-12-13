@@ -76,7 +76,8 @@ def NB(year, col):
 
 
 def dz(year, 纪年, 推算, *locs, q=False):
-    return {"公元": f"前{year}年" + ("？" if q else ""), "原文纪年": 纪年, "推算": 推算, "依据": list(locs)}
+    """year：正数为公元前，负数为公元后（如 -5 即公元 5 年）"""
+    return {"公元": (f"前{year}年" if year > 0 else f"{-year}年") + ("？" if q else ""), "原文纪年": 纪年, "推算": 推算, "依据": list(locs)}
 
 
 def die(year, 纪年, 推算, *locs, q=False, born=None):

@@ -101,6 +101,12 @@ def verify_person(path, meta, body, errs):
         m = re.search(r"前(\d+)年", str(d.get("公元", "")))
         if m and int(m[1]) > 841:
             errs.append(f"{path}: {k}年早于共和元年（前841年），按规定应留空，在附记中注明“共和以前，年代不可确考”")
+    def _yr(d):
+        m = re.search(r"(前)?(\d+)年", str((d or {}).get("公元", "")))
+        return (-int(m[2]) if m[1] else int(m[2])) if m else None
+    _s, _z = _yr((meta.get("生卒") or {}).get("生")), _yr((meta.get("生卒") or {}).get("卒"))
+    if _s is not None and _z is not None and not (0 <= _z - _s - (1 if _s < 0 < _z else 0) <= 110):
+        errs.append(f"{path}: 生年 {_s} 与卒年 {_z} 不合（卒早于生或寿逾百一十；公元后年份须写作“5年”而非“前5年”）")
     if meta.get("品评") == "圣人" and t in ("行事推断", "无"):
         errs.append(f"{path}: 品评为“圣人”必须有史书明文依据，依据类型不能是“{t}”")
     if t == "无" and meta.get("品评") not in ("普通", "未评"):
