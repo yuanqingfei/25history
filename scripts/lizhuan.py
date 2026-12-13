@@ -101,8 +101,69 @@ GENERIC_NOTES = ("侯者年表中人，他书多仅见汉书功臣表", "侯者�
 """以上为批量立传时的统称，并非逐条复核之说明"""
 
 
+def loc_of(line):
+    """从传记行（原始定位符、链接式或“原文〔[定位符](链接)〕”式）取出定位符"""
+    line = line.strip()
+    m = re.search(r"〔\[([^\]]+)\]\(", line)
+    if m:   # 独用引文：原文全文〔[书·卷·段](链接)〕
+        return m.group(1) + "｜" + line[:line.index("〔")].lstrip("> ").strip()
+    m = re.match(r"^(?:[->]\s*)?\[(.+?)\]\(", line)
+    if m:
+        return m.group(1)
+    return re.sub(r"^[->]\s*", "", line)
+
+
+def loc_key(l):
+    l = loc_of(l)
+    return (l.split("｜")[0], l.split("｜", 1)[1][:8] if "｜" in l else "")
+
+
+BU_TSV = ROOT / "docs" / "补正文.tsv"
+
+
+def load_bu():
+    """docs/补正文.tsv：编号、定位符、插在（某定位符“书·卷·段”之后，或“末”）、小标题——后书（如汉书）补入已立传者正文的条目"""
+    out = {}
+    if BU_TSV.exists():
+        for ln in BU_TSV.read_text(encoding="utf-8").splitlines()[1:]:
+            c = ln.split("\t") + [""] * 4
+            if c[0] and not c[0].startswith("#"):
+                out.setdefault(c[0], []).append((c[1], c[2] or "末", c[3]))
+    return out
+
+
+def apply_bu(pid, main):
+    """把补正文条目按位置插入 main（重跑批次时保留）"""
+    main = list(main)
+    for loc, after, head in load_bu().get(pid, []):
+        if loc_key(loc) in {loc_key(l) for l in main if not l.startswith("### ")}:
+            continue
+        idx = len(main)
+        if after != "末":
+            hit = [i for i, l in enumerate(main) if not l.startswith("### ") and loc_of(l).split("｜")[0] == after]
+            if hit:
+                idx = hit[-1] + 1
+                while idx < len(main) and not main[idx].startswith("### ") and loc_key(main[idx]) in {loc_key(x) for x, _, _ in load_bu().get(pid, [])}:
+                    idx += 1   # 同一锚点后多条补文按登记顺序排列
+        main[idx:idx] = ([f"### {head}"] if head else []) + [loc]
+    return main
+
+
 def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan_note="无", reviewed=None):
     meta = dict(meta)
+    main = apply_bu(meta.get("id"), main)
+    _p0 = ROOT / "人物" / first_book / f"{meta.get('文件名') or meta['姓名']}.md"
+    if _p0.exists():   # 保留文件中已有的互见（他卷批次用 addhx.add 补入者），免得重跑批次时丢失
+        _old = _p0.read_text(encoding="utf-8")
+        if "\n## 互见\n" in _old:
+            _sec = _old.split("\n## 互见\n", 1)[1]
+            _m = re.search(r"\n## ", _sec)
+            _sec = _sec[:_m.start()] if _m else _sec
+            _have = {loc_key(l) for l in list(main) + list(huxian) + list(houshi) if not l.startswith("### ")}
+            for _l in re.findall(r"^- (.+)$", _sec, re.M):
+                _l = loc_of(_l)
+                if loc_key(_l) not in _have:
+                    huxian = list(huxian) + [_l]; _have.add(loc_key(_l))
     heads = [l for l in main if l.startswith("### ")]
     moved = [l for l in main if l not in heads and (is_theory(l) or is_yinshu(l, [meta.get("姓名", "")] + list(meta.get("别称") or [])))]
     main = [l for l in main if l not in moved]
@@ -115,6 +176,12 @@ def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan
     houshi, huxian, scan_note, _rv = _sr_merge(meta.get("id"), houshi, huxian, scan_note)
     if _rv and reviewed is None:
         reviewed = True
+    _seen = {loc_key(l) for l in main if not l.startswith("### ")}
+    _hx = []
+    for l in huxian:   # 去重（同一段多种写法只留一条，已入正文者不再列互见）
+        if loc_key(l) not in _seen:
+            _seen.add(loc_key(l)); _hx.append(l)
+    huxian = _hx
     meta["出现卷"] = juans_of([l for l in main if l not in heads] + list(houshi) + list(huxian) + list(pingping))
     meta["已查"] = [first_book, "汉书", "全史"] if first_book == "史记" else [first_book, "全史"]
     path = ROOT / "人物" / first_book / f"{meta['姓名'] if not meta.get('文件名') else meta.pop('文件名')}.md"

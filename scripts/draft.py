@@ -155,7 +155,7 @@ def cmd_names(book, juan):
                      f"{g[0]}·20·{g[1]}" if g else "", other, hsn, f["ctx"]])
     rows.sort(key=lambda r: (r[3], -r[2]))
     DRAFT.mkdir(exist_ok=True)
-    out = DRAFT / f"{book}{int(re.sub(r'\\D', '', juan)):03d}_候选.tsv"
+    out = DRAFT / f"{book}{int(re.match(r'\d+', juan).group()):03d}{re.sub(r'^\d+', '', juan)}_候选.tsv"
     with out.open("w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, delimiter="\t")
         w.writerow(["名", "处理", "本卷次数", "首见段", "来源", "状态", "古今人表", "史记他卷段数", "汉书段数", "例句", "正名", "备注"])
@@ -172,7 +172,7 @@ def roster_path(book, juan):
 
 
 def cmd_ids(book, juan):
-    src = DRAFT / f"{book}{int(re.sub(r'\\D', '', juan)):03d}_候选.tsv"
+    src = DRAFT / f"{book}{int(re.match(r'\d+', juan).group()):03d}{re.sub(r'^\d+', '', juan)}_候选.tsv"
     rows = list(csv.DictReader(src.open(encoding="utf-8"), delimiter="\t"))
     code = book_code(book)
     rp = roster_path(book, juan)

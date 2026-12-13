@@ -4,3 +4,4 @@ __pycache__/
 build/
 _site/
 草稿/
+.cache_sj4.pkl
