@@ -22,7 +22,7 @@ def ok_alias(a, xm):
     core = set(xm) - set("王侯公君子氏帝后夫人太皇大小将军相国尉史令中母女")
     if len(a) >= 3:
         return bool(core & set(a))
-    return bool(xm) and a[0] == xm[0]
+    return bool(xm) and a[0] == xm[0] and a[0] not in "王刘陈张李赵"
 
 
 def index():
