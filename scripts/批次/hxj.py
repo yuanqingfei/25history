@@ -19,7 +19,7 @@ def ok_alias(a, xm):
     """别称能否用于自动匹配：帝号；或≥3字且含本名之字；或2字而首字同姓。称号（赵王、大将军、公主之类）不用。"""
     if DIHAO.match(a):
         return True
-    core = set(xm) - set("王侯公君子氏帝后夫人")
+    core = set(xm) - set("王侯公君子氏帝后夫人太皇大小将军相国尉史令中母女")
     if len(a) >= 3:
         return bool(core & set(a))
     return bool(xm) and a[0] == xm[0]
