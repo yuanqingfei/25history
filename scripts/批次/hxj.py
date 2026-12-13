@@ -61,6 +61,15 @@ def hx_juan(book, juan, skip=(), extra_skip_names=(), dry=False):
                 bk, stem = next(iter(idx[n]))
                 if len(n) == 2 and all(t[m.end():m.end() + 1] in ("侯", "君") for m in re.finditer(n, t)):
                     continue   # “成信侯”之类封号
+                if len(n) == 2:
+                    def _bad(m):
+                        a, b = m.start(), m.end()
+                        three = {t[a - 1:b] if a > 0 else "", t[a:b + 1]}
+                        if any(x in idx for x in three if len(x) == 3):
+                            return True   # 实为他人三字名之一部分（如“田广明”中的“田广”）
+                        return a > 0 and t[a - 1] in "王侯君" and n[0] == "王"
+                    if all(_bad(m) for m in re.finditer(n, t)):
+                        continue
                 if len(n) == 2 and n.endswith("帝") and all(m.start() > 0 and re.match(r"[一-鿿]", t[m.start() - 1]) for m in re.finditer(n, t)):
                     continue   # “南武帝”中的“武帝”
                 t = t.replace(n, "□" * len(n))
