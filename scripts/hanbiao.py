@@ -16,6 +16,7 @@ ERA = {  # 年号元年（公元，前为负）
     "初元": -48, "永光": -43, "建昭": -38, "竟宁": -33, "建始": -32, "河平": -28, "阳朔": -24, "鸿嘉": -20, "永始": -16, "元延": -12, "绥和": -8,
     "建平": -6, "元寿": -2, "元始": 1, "居摄": 6, "初始": 8, "始建国": 9}
 SUB = {"孝文": {"后": -163}, "孝景": {"中": -149, "后": -143}}   # 文景之中元、后元
+WUERA = ("建元", "元光", "元朔", "元狩", "元鼎", "元封", "太初", "天汉", "太始", "征和")
 REIGNS = ["高祖", "高帝", "孝惠", "高后", "孝文", "孝景"]
 NUM = "元一二三四五六七八九十"
 TIME = re.compile(r"(高祖|高帝|孝惠|高后|孝文|孝景)?(后元|始建国|" + "|".join(k for k in ERA if len(k) == 2 and k not in REIGNS) + r"|前|中|后)?([" + NUM + r"]+)年")
@@ -50,7 +51,7 @@ class Clock:
     def save_head(self):
         self.head_reign, self.head_era, self.head_year = self.reign, self.era, self.last
 
-    MD = re.compile(r"([正一二三四五六七八九十]+月(?:[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])?)")
+    MD = re.compile(r"((?:[正一二三四五六七八九十]+|闰)月(?:[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])?)")
 
     def scan(self, txt):
         """读完一格后，以格中最后提到的君主/年号为后续“某年”的语境"""
@@ -77,6 +78,8 @@ class Clock:
         reign, era, n = m.group(1), m.group(2), cnum(m.group(3))
         if reign:
             self.reign, self.era = reign, None
+        if era == "后" and (self.era in WUERA or (self.era is None and self.reign not in REIGNS)):
+            era = "后元"
         if era in SUB.get(self.reign, {}):
             base = SUB[self.reign][era]
         elif era in ("前",):
@@ -248,7 +251,11 @@ def parse(juan, guo_names=()):
             people.append(d); block.append(len(people) - 1); prev = len(people) - 1
         if cont:
             clock.reign, clock.era, clock.last = saved
-    DEAD = ("薨", "自杀", "诛", "死", "所杀")
+    return deaths(people)
+
+
+def deaths(people):
+    DEAD = ("薨", "自杀", "诛", "死", "所杀", "要斩", "弃市")
     for i, d in enumerate(people):
         d["卒年"], d["卒据"] = None, ""
         if d["去位"] not in DEAD:
@@ -262,6 +269,8 @@ def parse(juan, guo_names=()):
         dated = [m for m in TIME.finditer(body0[:cut]) if m.group(1) or (m.group(2) and m.group(2) != "前")]
         if dated and re.search(r"[" + NUM[1:] + r"]+年", body0[dated[-1].end():cut]):
             dated = []   # 其后又记年数（如“孝文元年，徙燕，二年薨”），非死年
+        if dated and d["始年"] is None and not (dated[-1].group(1) or dated[-1].group(2) in ERA):
+            dated = []
         if dated:
             m = dated[-1]
             c = Clock("高祖")
@@ -296,3 +305,128 @@ def parse(juan, guo_names=()):
                 d["年数"] = n
                 d["卒年"], d["卒据"] = add(d["始年"], n - 1), "在位年数"
     return people
+
+
+# ───────────── 侯表（王子侯表、功臣表、外戚恩泽侯表）─────────────
+SHI = set("哀顷康共恭夷敬节思孝戴怀炀缪剌刺安釐厘庄靖宪质刚原僖胡厉荒戾殇幽愍成景献文武惠昭宣元平懿隐终贞圉頃頌桓简烈威襄定穆肃纯德慎良懼惧糠躁献傿孺悼昭灵")
+WEICI = re.compile(r"^([一二三四五六七八九]百(?:[一二三四五六七八九]十|零)?[一二三四五六七八九]?|[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])(?=(?:高祖|高后|孝惠|孝文|[元一二三四五六七八九十]+年|[正一二三四五六七八九十]+月))")
+HNAME = re.compile(r"(?:^|，|。)([^，。、]{0,3}?)侯([^，。、以]{1,4}?)(嗣|以|绍封|复封)")
+EMP = {"高祖": "高祖", "高后": "高后", "孝文": "孝文", "孝景": "孝景", "孝武": "建元", "孝昭": "始元", "孝宣": "本始", "孝元": "初元", "孝成": "建始", "孝哀": "建平", "孝平": "元始"}
+
+
+def split_title(t):
+    """“德哀侯广”→(号, 谥, 名)；“氏兵共侯国”→(氏兵, 共, 国)"""
+    m = re.match(r"^(.*?)侯(.*)$", t)
+    if not m:
+        return t, "", ""
+    head, nm = m.group(1), m.group(2)
+    if len(head) >= 2 and head[-1] in SHI:
+        return head[:-1], head[-1], nm
+    return head, "", nm
+
+
+def parse_hou(juan, weici=False, fix=None):
+    """侯表：每行一侯国，自始封格起逐格为嗣侯（子、孙、曾孙……），“六世”起之行接上一行。
+    返回与 parse 同式之 dict，另有 号、行（侯国序号）"""
+    P = juan_paras("汉书", juan)
+    people = []
+    s = 2
+    clock = Clock()
+    fctx = None
+    row_last = None   # 上一行最后一人
+    rid = -1
+    for pn, line in enumerate(P, 1):
+        for a, b in (fix or {}).get(pn, ()):
+            line = line.replace(a, b)
+        c = line.split("｜")
+        m = re.match(r"^(高祖|高后|孝惠|孝文|孝景|孝武|孝昭|孝宣|孝元|孝成|孝哀|孝平)", line)
+        if len(c) < 2 and m and "表" in line:
+            emp = m.group(1)
+            clock = Clock(emp if emp in REIGNS else "高祖")
+            if emp not in REIGNS:
+                clock.era = EMP[emp]
+            fctx = (clock.reign, clock.era, None)
+            continue
+        if len(c) < 3:
+            continue
+        if c[0].startswith("号谥"):
+            s = next((i for i, x in enumerate(c) if x.startswith("始封")), 2)
+            continue
+        cont = not c[0]
+        if not cont:
+            rid += 1
+            hao, shi, nm = split_title(c[0])
+            clock.reign, clock.era, clock.last = fctx
+            t = c[s] if s < len(c) else ""
+            t0 = WEICI.sub("", t) if weici else t
+            hd = re.split(r"封(?=[，。]|$)", t0, 1)[0]
+            y = None
+            if "不得封年" in t0:
+                y = None
+                clock.reign, clock.era, clock.last = fctx
+            elif TIME.search(hd):
+                y, _ = clock.read(hd)
+            elif fctx and fctx[2] is not None and (Clock.MD.search(hd) or "不得封年" not in hd):
+                y = fctx[2] if Clock.MD.search(hd) else None
+            fctx = (clock.reign, clock.era, clock.last)
+            clock.scan(t0)
+            save = fctx
+            d = dict(段=pn, 栏=s, 世=1, 号=hao, 国=hao, 谥=shi, 名=nm, 称=c[0], 属=c[1].rstrip("。"), 格=t, 始年=y, 年数=None, 去位="", 父=None, 关系="", 他=None, 行=rid)
+            d["去位"] = next((k for k in ("薨", "自杀", "诛", "要斩", "弃市", "所杀", "死", "免", "为王", "为楚王", "为吴王", "削爵", "废") if k in t), "")
+            people.append(d)
+            prev = len(people) - 1
+            start = s + 1
+            gen0 = 1
+        else:
+            save = (clock.reign, clock.era, clock.last)
+            prev = row_last
+            start = 1
+            gen0 = None
+        for k in range(start, len(c)):
+            t = c[k].strip()
+            gl = GENLBL.match(t)
+            tt = GENLBL.sub("", t)
+            pm = PREFIX.match(tt)
+            if pm and not TIME.match(tt):
+                tt2 = tt[pm.end():]
+            else:
+                tt2 = tt
+            ms = list(HNAME.finditer(tt2))
+            if not ms:
+                continue
+            for j, nm_m in enumerate(ms):
+                seg = tt2[(ms[j - 1].end() if j else 0):(ms[j + 1].start() if j + 1 < len(ms) else len(tt2))]
+                seg_full = tt2[(ms[j - 1].end() if j else 0):]
+                hd = seg[:seg.find(nm_m.group(0).lstrip("，。")) if nm_m.group(0).lstrip("，。") in seg else len(seg)]
+                y = None
+                if TIME.search(hd):
+                    y, _ = clock.read(hd)
+                clock.scan(seg)
+                shi, name = nm_m.group(1), nm_m.group(2)
+                if shi and shi[-1] in SHI:
+                    shi = shi[-1]
+                else:
+                    shi = ""
+                rel = ""
+                if nm_m.group(3) in ("以",):
+                    rel = re.split(r"[绍复]?封|嗣", tt2[nm_m.end():])[0]
+                gen = cnum(gl.group(1)) if gl and j == 0 else (people[prev]["世"] + (0 if j else 1) if prev is not None else (k - s + 1))
+                par = prev if (prev is not None and not rel) else None
+                other = (prev, rel) if rel else None
+                if j and prev is not None:   # 同格第二人：多为弟或子，不能定者不连父
+                    par = None
+                    other = (prev, "同格相继")
+                    gen = people[prev]["世"]
+                end = next((x for x in ("薨", "自杀", "诛", "要斩", "弃市", "所杀", "死", "免", "绝", "国除") if x in seg), "")
+                d = dict(段=pn, 栏=k, 世=gen, 号=people[prev]["号"] if prev is not None else "", 国=people[prev]["国"] if prev is not None else "",
+                         谥=shi, 名=name, 称=f"{shi}侯{name}", 格=t, 始年=y, 年数=None, 去位=end, 父=par, 关系=rel, 他=other,
+                         行=people[prev]["行"] if prev is not None else rid)
+                people.append(d)
+                prev = len(people) - 1
+        row_last = prev
+        if not cont:
+            clock.reign, clock.era, clock.last = save
+        else:
+            clock.reign, clock.era, clock.last = save
+    # 只取本人一段算卒年：deaths 以“名”后文字为据
+    return deaths(people)
