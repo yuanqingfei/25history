@@ -183,6 +183,10 @@ def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan
     if DAIBU.exists():   # 他卷先见、待本传立传时并入的互见（如年表单元格）
         huxian = list(huxian) + [ln.split("\t")[1] for ln in DAIBU.read_text(encoding="utf-8").splitlines()[1:]
                                  if ln.split("\t")[0] == _stem]
+    _ban = ROOT / "docs" / "互见排除.tsv"
+    if _ban.exists():
+        _bad = {ln.split("\t")[1] for ln in _ban.read_text(encoding="utf-8").splitlines()[1:] if ln.split("\t")[0] == _stem}
+        huxian = [l for l in huxian if l.split("｜")[0] not in _bad]
     _seen = {loc_key(l) for l in main if not l.startswith("### ")}
     _hx = []
     for l in huxian:   # 去重（同一段多种写法只留一条，已入正文者不再列互见）
