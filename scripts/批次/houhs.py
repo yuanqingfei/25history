@@ -32,7 +32,20 @@ def where(nm):
     return None
 
 
-def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="宗室", sur="刘", other_rosters=()):
+def daibu(name, locs):
+    """登记待本传立传时并入的互见"""
+    p = ROOT / "docs" / "待补互见.tsv"
+    lines = p.read_text(encoding="utf-8").splitlines()
+    have = set(lines)
+    add_ = [f"{name}\t{l}" for l in locs if f"{name}\t{l}" not in have]
+    if add_:
+        p.write_text("\n".join(lines + add_) + "\n", encoding="utf-8")
+    return len(add_)
+
+
+def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="宗室", sur="刘", other_rosters=(), DEFER=None):
+    """DEFER：{序号: (正名, 本传说明, 已有编号或 None)}——他卷有本传者，只编号（或沿用旧号），表格单元格登记为待补互见"""
+    DEFER = DEFER or {}
     """ps/res：hanbiao.parse_hou 之结果及已立传对应（文件名或 None）。返回 (立传数, 互见数, 末号)"""
     T = juan_paras("汉书", juan)
     NAME, NOTE = NAME or {}, NOTE or {}
@@ -45,6 +58,8 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
     for i, (d, r) in enumerate(zip(ps, res)):
         if r:
             continue
+        if i in DEFER:
+            names[i] = DEFER[i][0]; continue
         if i in NAME:
             names[i] = NAME[i]; continue
         nm = d["名"]
@@ -69,11 +84,15 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
         n = names[i]
         if n in ids:
             continue
+        if i in DEFER and DEFER[i][2]:   # 已有编号（他表），不另编
+            ids[n] = DEFER[i][2]; continue
         if n in old:
             ids[n] = old[n]
         else:
             k += 1; ids[n] = f"{prefix}-{k:03d}"
         d = ps[i]
+        if i in DEFER:
+            rows.append(f"{ids[n]}\t{n}\t{(d['号'] or '') + d['谥'] + '侯'}\t{DEFER[i][1]}\t待立传\t"); continue
         rows.append(f"{ids[n]}\t{n}\t{d['称'] if d.get('复家') else (d['号'] or '') + d['谥'] + '侯'}\t{'复家' if d.get('复家') else '首封' if d['世'] == 1 else '嗣侯'}\t待立传\t")
     rp.write_text("编号\t正名\t本卷称谓\t备注\t状态\t文件\n" + "\n".join(rows) + "\n", encoding="utf-8")
     load_ids(roster, *other_rosters)
@@ -90,6 +109,9 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
             locs.append(cell(pn, d["栏"]))
         if r:
             n_hx += add(r, *locs, book=where(r) or "汉书")
+            continue
+        if i in DEFER:
+            n_hx += daibu(DEFER[i][0], locs)
             continue
         nm = names[i]
         hao = d["号"]
@@ -133,7 +155,7 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
         if d.get("复家"):
             meta["检索词"] = [nm.split("（")[0]]
         elif "（" in nm:
-            meta["检索词"] = [f"{hao}侯{d['名']}"] if d["名"] else [f"{hao}侯"]
+            meta["检索词"] = ([f"{hao}侯{d['名']}"] + ([f"{hao}侯{d['姓']}{d['名']}"] if d.get("姓") else [])) if d["名"] else [f"{hao}侯"]
         else:
             meta["检索词"] = [nm]
         t = epoch(d["始年"])

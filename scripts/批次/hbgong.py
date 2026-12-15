@@ -66,7 +66,7 @@ def align(ps, batches, FORCE=None, NOFORCE=(), th=4):
     for rid, idx in rowsB.items():
         f = (FORCE or {}).get(ps[idx[0]]["段"])
         if f:
-            ai = next(k for k, a in enumerate(A) if a["卷"] == f[0] and a["国"] == f[1])
+            ai = next(k for k, a in enumerate(A) if a["卷"] == f[0] and a["国"] == f[1] and (len(f) < 3 or a["人"][0]["名"] == f[2]))
             pairs.append((99, rid, ai))
     pairs.sort(reverse=True)
     usedA, usedB, M = set(), set(), {}

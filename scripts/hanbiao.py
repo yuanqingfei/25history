@@ -370,7 +370,7 @@ def parse_hou(juan, weici=False, fix=None, gong=False):
         cont = not c[0]
         if not cont:
             rid += 1
-            hao, shi, nm = split_title(c[0])
+            hao, shi, nm = split_title(c[0].strip("“”"))
             xing = ""
             if gong and nm:
                 xing = surname(nm); nm = nm[len(xing):]
@@ -431,7 +431,7 @@ def parse_hou(juan, weici=False, fix=None, gong=False):
                 if TIME.search(hd):
                     y, _ = clock.read(hd)
                 clock.scan(seg)
-                shi, name = nm_m.group(1), nm_m.group(2)
+                shi, name = nm_m.group(1), nm_m.group(2).strip("“”")
                 if shi and shi[-1] in SHI:
                     shi = shi[-1]
                 else:

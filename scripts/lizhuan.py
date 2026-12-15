@@ -149,6 +149,9 @@ def apply_bu(pid, main):
     return main
 
 
+DAIBU = ROOT / "docs" / "待补互见.tsv"
+
+
 def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan_note="无", reviewed=None):
     meta = dict(meta)
     main = apply_bu(meta.get("id"), main)
@@ -176,6 +179,10 @@ def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan
     houshi, huxian, scan_note, _rv = _sr_merge(meta.get("id"), houshi, huxian, scan_note)
     if _rv and reviewed is None:
         reviewed = True
+    _stem = meta.get("文件名") or meta["姓名"]
+    if DAIBU.exists():   # 他卷先见、待本传立传时并入的互见（如年表单元格）
+        huxian = list(huxian) + [ln.split("\t")[1] for ln in DAIBU.read_text(encoding="utf-8").splitlines()[1:]
+                                 if ln.split("\t")[0] == _stem]
     _seen = {loc_key(l) for l in main if not l.startswith("### ")}
     _hx = []
     for l in huxian:   # 去重（同一段多种写法只留一条，已入正文者不再列互见）
