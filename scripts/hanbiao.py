@@ -14,7 +14,7 @@ ERA = {  # 年号元年（公元，前为负）
     "建元": -140, "元光": -134, "元朔": -128, "元狩": -122, "元鼎": -116, "元封": -110, "太初": -104, "天汉": -100, "太始": -96, "征和": -92, "后元": -88,
     "始元": -86, "元凤": -80, "元平": -74, "本始": -73, "地节": -69, "元康": -65, "神爵": -61, "五凤": -57, "甘露": -53, "黄龙": -49,
     "初元": -48, "永光": -43, "建昭": -38, "竟宁": -33, "建始": -32, "河平": -28, "阳朔": -24, "鸿嘉": -20, "永始": -16, "元延": -12, "绥和": -8,
-    "建平": -6, "元寿": -2, "元始": 1, "居摄": 6, "初始": 8, "始建国": 9, "天凤": 14, "地皇": 20, "更始": 23, "建武": 25}
+    "建平": -6, "元寿": -2, "元始": 1, "居摄": 6, "初始": 8, "始建国": 9, "建国": 9, "天凤": 14, "地皇": 20, "更始": 23, "建武": 25}
 SUB = {"孝文": {"后": -163}, "孝景": {"中": -149, "后": -143}}   # 文景之中元、后元
 WUERA = ("建元", "元光", "元朔", "元狩", "元鼎", "元封", "太初", "天汉", "太始", "征和")
 REIGNS = ["高祖", "高帝", "孝惠", "高后", "孝文", "孝景"]
@@ -203,8 +203,31 @@ def parse(juan, guo_names=()):
             start = s + 1
         else:
             start = 1
+        skip = set()
         for k in range(start, len(c)):
+            if k in skip:
+                continue
             t = c[k].strip()
+            if gong and cont and TITLE.match(t) and k + 1 < len(c) and rootf is not None:   # 另起一侯（列于子、孙栏者为其子、孙）
+                hao_, shi_, nm_ = split_title(t)
+                t1 = c[k + 1].strip()
+                hd = re.split(r"封|以", t1, 1)[0]
+                y = None
+                if TIME.search(hd):
+                    y, _ = clock.read(hd)
+                elif Clock.MD.search(hd):
+                    y = subctx[0]
+                if y is not None:
+                    subctx[0] = y
+                clock.scan(t1)
+                gen = k - s + 2
+                rel = "" if gen == 2 else re.split(r"侯|，", re.sub(r"^.*?以", "", t1, 1))[0]
+                people.append(dict(段=pn, 栏=k + 1, 世=gen, 号=hao_, 国=hao_, 谥=shi_, 名=nm_, 姓=people[rootf]["姓"], 称=t, 格=t1, 始年=y, 年数=None,
+                                   去位=next((x for x in ("薨", "自杀", "诛", "要斩", "弃市", "所杀", "死", "免") if x in t1), ""),
+                                   父=rootf if gen == 2 else None, 关系=rel, 他=None if gen == 2 else (rootf, rel), 行=people[rootf]["行"], 题栏=k))
+                prev = len(people) - 1
+                skip.add(k + 1)
+                continue
             if not t or not re.search(r"(王|侯)[^，。]{0,4}?(嗣|以|立|绍封)", t):
                 continue
             first_in_row = prev is None and not c[0] and not GENLBL.match(t)
@@ -311,15 +334,19 @@ def deaths(people):
 SHI = set("严壮齐清慎哀顷康共恭夷敬节思孝戴怀炀缪剌刺安釐厘庄靖宪质刚原僖胡厉荒戾殇幽愍成景献文武惠昭宣元平懿隐终贞圉頃頌桓简烈威襄定穆肃纯德慎良懼惧糠躁献傿孺悼昭灵")
 WEICI = re.compile(r"^([一二三四五六七八九]百(?:[一二三四五六七八九]十|零)?[一二三四五六七八九]?|[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])(?=(?:高祖|高后|孝惠|孝文|[元一二三四五六七八九十]+年|[正一二三四五六七八九十]+月))")
 HNAME = re.compile(r"(?:^|，|。)([^，。、]{0,3}?)侯([^，。、以]{1,4}?)(嗣|以|绍封|复封)")
+HNAME_G = re.compile(r"(?:^|，|。)([^，。、]{0,3}?)(?:侯|君|公)([^，。、以]{1,4}?)(嗣|以|绍封|复封)")
+TITLE = re.compile(r"^([^，。｜]{1,6}?)侯([^，。｜]{1,4})$")
 EMP = {"高祖": "高祖", "高后": "高后", "孝文": "孝文", "孝景": "孝景", "孝武": "建元", "孝昭": "始元", "孝宣": "本始", "孝元": "初元", "孝成": "建始", "孝哀": "建平", "孝平": "元始"}
 
 
 def split_title(t):
     """“德哀侯广”→(号, 谥, 名)；“氏兵共侯国”→(氏兵, 共, 国)"""
-    m = re.match(r"^(.*?)侯(.*)$", t)
+    m = re.match(r"^(.*?)侯(.*)$", t) or re.match(r"^(.*?)君(.*)$", t)
     if not m:
         return t, "", ""
     head, nm = m.group(1), m.group(2)
+    if len(head) >= 4 and head[-1] in SHI and head[-2] in SHI:
+        return head[:-2], head[-2:], nm
     if len(head) >= 2 and head[-1] in SHI:
         return head[:-1], head[-1], nm
     return head, "", nm
@@ -348,6 +375,7 @@ def parse_hou(juan, weici=False, fix=None, gong=False):
     fctx = None
     row_last = None   # 上一行最后一人
     rootf = None
+    subctx = [None]
     rid = -1
     for pn, line in enumerate(P, 1):
         for a, b in (fix or {}).get(pn, ()):
@@ -401,8 +429,31 @@ def parse_hou(juan, weici=False, fix=None, gong=False):
             prev = row_last
             start = 1
             gen0 = None
+        skip = set()
         for k in range(start, len(c)):
+            if k in skip:
+                continue
             t = c[k].strip()
+            if gong and cont and TITLE.match(t) and k + 1 < len(c) and rootf is not None:   # 另起一侯（列于子、孙栏者为其子、孙）
+                hao_, shi_, nm_ = split_title(t)
+                t1 = c[k + 1].strip()
+                hd = re.split(r"封|以", t1, 1)[0]
+                y = None
+                if TIME.search(hd):
+                    y, _ = clock.read(hd)
+                elif Clock.MD.search(hd):
+                    y = subctx[0]
+                if y is not None:
+                    subctx[0] = y
+                clock.scan(t1)
+                gen = k - s + 2
+                rel = "" if gen == 2 else re.split(r"侯|，", re.sub(r"^.*?以", "", t1, 1))[0]
+                people.append(dict(段=pn, 栏=k + 1, 世=gen, 号=hao_, 国=hao_, 谥=shi_, 名=nm_, 姓=people[rootf]["姓"], 称=t, 格=t1, 始年=y, 年数=None,
+                                   去位=next((x for x in ("薨", "自杀", "诛", "要斩", "弃市", "所杀", "死", "免") if x in t1), ""),
+                                   父=rootf if gen == 2 else None, 关系=rel, 他=None if gen == 2 else (rootf, rel), 行=people[rootf]["行"], 题栏=k))
+                prev = len(people) - 1
+                skip.add(k + 1)
+                continue
             gl = GENLBL.match(t)
             tt = GENLBL.sub("", t)
             pm = PREFIX.match(tt)
@@ -420,7 +471,7 @@ def parse_hou(juan, weici=False, fix=None, gong=False):
                     people.append(dict(段=pn, 栏=k, 世=cnum(gl.group(1)) if gl else None, 号=people[rootf]["号"], 国=people[rootf]["国"], 谥="", 名=fm.group(4),
                                        姓=people[rootf]["姓"], 称=fm.group(0), 格=t, 始年=y, 年数=None, 去位="", 父=None, 关系=fm.group(2), 他=(rootf, fm.group(2)),
                                        行=people[rootf]["行"], 复家=True))
-            ms = list(HNAME.finditer(tt2))
+            ms = list((HNAME_G if gong else HNAME).finditer(tt2))
             if not ms:
                 continue
             for j, nm_m in enumerate(ms):
