@@ -17,7 +17,7 @@ def epoch(y):
     if y is None:
         return None
     return ("西汉初" if y < -179 else "西汉文景时" if y < -140 else "西汉武帝时" if y < -86 else "西汉昭宣时" if y < -48
-            else "西汉元成时" if y < -6 else "西汉哀平时" if y < 9 else "新莽时")
+            else "西汉元成时" if y < -6 else "西汉哀平时" if y < 9 else "新莽时" if y < 25 else "东汉初")
 
 
 def bc(y):
@@ -48,8 +48,13 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
         if i in NAME:
             names[i] = NAME[i]; continue
         nm = d["名"]
+        if d.get("复家"):
+            f = d["他"][0]
+            fn = re.sub(r"（.*?）$", "", res[f] or names.get(f) or (ps[f].get("姓", "") + ps[f]["名"]))
+            names[i] = f"{d.get('姓', '')}{nm}（{fn}{d['关系']}）"
+            continue
         hao = d["号"] or (ps[d["父"]]["号"] if d["父"] is not None else "")
-        names[i] = (f"{sur}{nm}（{hao}侯）" if nm else f"{hao}{d['谥']}侯")
+        names[i] = (f"{d.get('姓') or sur}{nm}（{hao}侯）" if nm else f"{hao}{d['谥']}侯")
     # 编号：沿用旧表
     rp = ROOT / "人物" / roster
     old = {}
@@ -69,7 +74,7 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
         else:
             k += 1; ids[n] = f"{prefix}-{k:03d}"
         d = ps[i]
-        rows.append(f"{ids[n]}\t{n}\t{d['号'] or ''}{d['谥']}侯\t{'首封' if d['世'] == 1 else '嗣侯'}\t待立传\t")
+        rows.append(f"{ids[n]}\t{n}\t{d['称'] if d.get('复家') else (d['号'] or '') + d['谥'] + '侯'}\t{'复家' if d.get('复家') else '首封' if d['世'] == 1 else '嗣侯'}\t待立传\t")
     rp.write_text("编号\t正名\t本卷称谓\t备注\t状态\t文件\n" + "\n".join(rows) + "\n", encoding="utf-8")
     load_ids(roster, *other_rosters)
 
@@ -81,7 +86,8 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
             c = T[pn - 1].split("｜")
             if c[1].strip():
                 locs.append(cell(pn, 1))
-        locs.append(cell(pn, d["栏"]))
+        if T[pn - 1].split("｜")[d["栏"]].strip():
+            locs.append(cell(pn, d["栏"]))
         if r:
             n_hx += add(r, *locs, book=where(r) or "汉书")
             continue
@@ -91,7 +97,13 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
         root = i
         while ps[root]["父"] is not None:
             root = ps[root]["父"]
-        if d["世"] == 1 and d["父"] is None and d["他"] is None:
+        if d.get("复家"):
+            f = d["他"][0]
+            fn = re.sub(r"（.*?）$", "", res[f] or names.get(f) or "")
+            meta["备注"] = f"{fn}之{d['关系']}；表载“{d['称']}”"
+            meta["别称"] = []
+            meta["身份"] = "士民"
+        elif d["世"] == 1 and d["父"] is None and d["他"] is None:
             meta["备注"] = (f"{d['属']}；" if d.get("属") else "") + f"封{hao}侯" + (f"，谥{d['谥']}" if d["谥"] else "")
         else:
             pi = d["父"] if d["父"] is not None else (d["他"][0] if d["他"] else None)
@@ -118,7 +130,9 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
                 meta["生卒"] = {"生": None, "卒": dz(bc(y), "嗣侯元年之前一年", f"表中{kid['称']}嗣于{ce(kid['始年'])}，则{re.sub(r'（.*?）$', '', nm)}卒于其前一年", cell(kid["段"], kid["栏"]))}
             elif d["卒据"] == "在位年数" and d["始年"] is not None:
                 meta["生卒"] = {"生": None, "卒": dz(bc(y), f"{d['年数']}年薨", f"{'封' if d['世'] == 1 else '嗣'}于{ce(d['始年'])}，在位{d['年数']}年，卒于{ce(y)}", cell(pn, d["栏"]))}
-        if "（" in nm:
+        if d.get("复家"):
+            meta["检索词"] = [nm.split("（")[0]]
+        elif "（" in nm:
             meta["检索词"] = [f"{hao}侯{d['名']}"] if d["名"] else [f"{hao}侯"]
         else:
             meta["检索词"] = [nm]
@@ -128,10 +142,12 @@ def run(juan, ps, res, roster, prefix, start=0, NAME=None, NOTE=None, 身份="�
             while j is not None and ps[j]["始年"] is None:
                 j = ps[j]["父"] if ps[j]["父"] is not None else (ps[j]["他"][0] if ps[j]["他"] else None); g += 1
             t = epoch(ps[j]["始年"] + 25 * g) if j is not None else None
-        if "王莽" in d["格"] or (d["卒年"] is not None and d["卒年"] > 0):
+        if "今见" in d["格"] or "建武" in d["格"]:
+            t = "东汉初"
+        elif "王莽" in d["格"] or (d["卒年"] is not None and d["卒年"] > 0 and d["卒年"] < 9):
             t = "西汉末"
         t = t or "西汉"
-        W(nm, meta, main=locs, 时代=t, first="汉书", scan_note="侯表中人，他书多仅见汉书侯表")
+        W(nm, meta, main=locs, 时代=t, first="汉书", scan_note="无")
         n_new += 1
     mark_built(roster, built)
     return n_new, n_hx, k
