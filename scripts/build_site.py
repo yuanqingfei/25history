@@ -236,12 +236,12 @@ def build_people(people, fam_of, depth=1):
 
 # ───────────── 家族页 ─────────────
 def build_families(fams, people, names):
-    MERMAID = '<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";m.initialize({startOnLoad:true});</script>'
-    # 成员超过 30 人的大家族：世系图可缩放、拖动（滚轮/双指缩放，拖动平移，另有按钮与全屏）
+    MERMAID = '<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";import elk from "https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0/dist/mermaid-layout-elk.esm.min.mjs";m.registerLayoutLoaders(elk);m.initialize({startOnLoad:true,layout:"elk",elk:{mergeEdges:true},flowchart:{curve:"linear"},});</script>'
+    # 世系图用 ELK 布局，连线为直角折线、同父子女共用总线。成员超过 30 人的大家族：世系图可缩放、拖动（滚轮/双指缩放，拖动平移，另有按钮与全屏）
     PANZOOM = (
         '<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>'
-        '<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";'
-        'm.initialize({startOnLoad:false,maxTextSize:500000,maxEdges:5000});'
+        '<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";import elk from "https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0/dist/mermaid-layout-elk.esm.min.mjs";m.registerLayoutLoaders(elk);'
+        'm.initialize({startOnLoad:false,layout:"elk",elk:{mergeEdges:true},flowchart:{curve:"linear"},maxTextSize:500000,maxEdges:5000});'
         'const box=document.querySelector(".pz");await m.run({nodes:[box.querySelector(".mermaid")]});'
         'const svg=box.querySelector("svg");const vb=svg.viewBox.baseVal;if(vb&&vb.width){box.style.height=Math.max(360,Math.min(innerHeight*0.75,box.clientWidth*vb.height/vb.width*1.6))+"px";}svg.removeAttribute("style");svg.setAttribute("width","100%");svg.setAttribute("height","100%");'
         'const z=svgPanZoom(svg,{zoomEnabled:true,controlIconsEnabled:false,fit:true,center:true,minZoom:0.2,maxZoom:40,zoomScaleSensitivity:0.3,dblClickZoomEnabled:true});'
