@@ -63,4 +63,13 @@ python3 scripts/build_yuanwen.py            # 重新生成 原文/
 
 - 网站附带静态 JSON 数据接口：`https://yuanqingfei.github.io/25history/api/index.json`（人物、原文分段、家族，均附定位符）。
 - `mcp_server/`：MCP 服务器，可让 Claude 等 AI 直接查人、取传、按定位符取原文、查家族，回答附可核对的出处。安装见 [mcp_server/README.md](mcp_server/README.md)。
-- 授权：CC BY-SA 4.0。
+- 授权：数据 CC BY-SA 4.0，代码 MIT，详见下节“许可”。
+
+## 许可
+
+本仓库分两种许可：
+
+- **代码**：`scripts/`、`mcp_server/` 及 `.github/workflows/` 中的程序，用 [MIT 许可](scripts/LICENSE)。
+- **其余内容**：人物传、原文、家族、索引、文档、网站与数据接口等，用 [CC BY-SA 4.0](LICENSE)（知识共享 署名—相同方式共享 4.0 国际）。原文底本来自 TLS（Thesaurus Linguae Sericae）与维基文库，本身即为 CC BY-SA 4.0。
+
+转用内容请注明出处“二十五史人物传 https://github.com/yuanqingfei/25history”，衍生作品须以相同许可发布。

@@ -55,3 +55,5 @@ git clone https://github.com/yuanqingfei/25history.git
 - `api/f/<家族名>.json`：家族
 
 授权：CC BY-SA 4.0（底本 TLS、维基文库同此授权），转用请注明“二十五史人物传”。
+
+本 MCP 服务器代码用 MIT 许可（见 LICENSE）；它提供的数据为 CC BY-SA 4.0（见仓库根目录 LICENSE）。

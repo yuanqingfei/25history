@@ -15,7 +15,7 @@ import shutil
 
 SITE_URL = "https://yuanqingfei.github.io/25history/"
 LICENSE = ("原文底本：TLS（Thesaurus Linguae Sericae）中华书局点校本数字化文本、维基文库，均为 CC BY-SA 4.0；"
-           "本数据（人物分类、定位、编排）亦以 CC BY-SA 4.0 发布，转用请注明出处“二十五史人物传 https://github.com/yuanqingfei/25history”。")
+           "本数据（人物分类、定位、编排）亦以 CC BY-SA 4.0 发布（项目代码另用 MIT），转用请注明出处“二十五史人物传 https://github.com/yuanqingfei/25history”。")
 GUIDE = {
     "品评": "本项目对人物的五等分类：圣人、君子、普通、小人、恶贼（“未评”表示暂未品评，留待补评）。依次取 类传归属（含汉书古今人表九等）→ 史臣论赞 → 史家叙评 → 书中人物评语 → 行事推断；"
           "“品评依据类型”说明取自哪一层，“行事推断”为本项目推断，非史书原评。",
