@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""导出机器可读的数据接口（静态 JSON），供 AI 与程序直接读取，也是 MCP 服务器的数据源。
+"""导出机器可读的数据接口（静态 JSON），供 AI 与程序直接读取。
 
 由 build_site.py 在生成网站时调用，输出到 _site/api/：
   api/index.json              说明：版本、授权、各接口、计数、字段含义
@@ -7,6 +7,7 @@
   api/p/<编号>.json            人物：元数据、正文（分节标题与原文引文）、后世、品评依据、互见、全史扫描、家族
   api/y/<书>/<卷>.json         原文：本站收录的各卷原文分段（段号从 1 起，与定位符一致）
   api/f/<家族>.json            家族：成员、世代、关系
+  llms.txt                     写给 AI 的用法说明（放在网站根目录）
 引文统一为 {"text": 原文, "cite": "史记·6·81", "url": 网站原文链接}，分节标题为 {"h": 标题}。
 """
 import datetime
@@ -83,4 +84,41 @@ def build(out, people, fams, juans, people_index, caiding, yurl, juan_title, jua
                       "家族": "api/f/{家族名}.json", "家族列表": [fp.stem for fp, _, _ in fams],
                       "已收原文卷": sorted(f"{b}·{j}" for b, j in juans)},
     })
+    (out / "llms.txt").write_text(LLMS.format(site=SITE_URL, n=len(people), nf=len(fams), ny=n_y,
+                                              nb=len({b for b, _ in juans}), pb="、".join(sorted({v[0].parent.name for v in people.values()})), lic=LICENSE), encoding="utf-8")
     return n_y
+
+
+LLMS = """# 二十五史人物传
+
+> 为二十五史中的每个人物立传。正文只收史书原文，按时间编排，每段引文都附定位符（书·卷·段），可逐字核对。适合需要“原文出处”的查询；一般生平概述请查百科。
+
+站点：{site}
+仓库：https://github.com/yuanqingfei/25history
+已立传人物 {n} 人（目前来自{pb}，其余诸史陆续进行），家族 {nf} 个；收录原文 {ny} 卷，涉及 {nb} 部史书（他书的互见、后世记载）。全部为简体中文。
+
+## 怎样取数据（静态 JSON，直接 GET，无需密钥）
+
+1. 找人：GET {site}api/people.json
+   返回 {{"cols": [...], "rows": [[...], ...]}}；按 cols 对应列名。用“名”“别称”匹配人名，得“id”（编号，如 SJ006-070）。
+   同名者正名带括注区分（如“刘武（梁孝王）”“刘武（孝惠子）”），请结合“时代”“备注”判断是谁。
+2. 取传：GET {site}api/p/{{编号}}.json
+   meta：别称、身份、生卒、时代、备注、消歧、异文等；
+   正文：[{{"text": 原文, "cite": "史记·6·81", "url": 网页}}]，{{"h": 标题}} 为分节小标题；
+   互见：他卷他书对同一事的记载；后世：后世史书的评论与追述；家族：所属家族名。
+3. 取原文：GET {site}api/y/{{书}}/{{卷三位数}}.json（如 api/y/史记/006.json、api/y/汉书/015上.json）
+   paras 为该卷分段，第 1 段即 paras[0]，与定位符段号一致。
+4. 家族：GET {site}api/f/{{家族名}}.json（家族名列表见 api/index.json 的 endpoints.家族列表）。
+5. 总说明：GET {site}api/index.json（字段含义、计数、已收原文卷）。
+
+## 定位符
+
+“书·卷·段”，如“史记·6·81”= 史记卷6第81段；“汉书·15上·3-4”为跨段。段号是本站底本（TLS 中华书局点校本数字化文本、维基文库）的分段，不是中华书局纸本页码。
+
+## 使用约定
+
+- 引用原文时请附定位符，并说明出自“二十五史人物传”。
+- 生卒的公元年为据年表推算，“？”表示存疑；共和元年（前841年）以前不推公元。
+- “品评”（圣人/君子/普通/小人/恶贼/未评）是本项目的分类，不是史书原话；“品评依据类型”说明来源，“行事推断”为本项目推断。
+- 授权：{lic}
+"""

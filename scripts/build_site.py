@@ -659,8 +659,7 @@ def build_about():
 <a href="https://github.com/yuanqingfei/25history/blob/main/docs/编写规范.md">编写规范</a>。</p>
 <h2>数据接口与 AI 查询</h2><p>本站数据另以 JSON 提供，程序和 AI 可直接读取：<a href="api/index.json">api/index.json</a>（说明与字段含义）、
 <a href="api/people.json">api/people.json</a>（人物索引）、<code>api/p/编号.json</code>（人物，含原文与定位符）、<code>api/y/书/卷.json</code>（原文分段）、<code>api/f/家族.json</code>。</p>
-<p>另有 MCP 服务器，可让 Claude 等 AI 直接查询本库并附原文出处，安装方法见
-<a href="https://github.com/yuanqingfei/25history/tree/main/mcp_server">mcp_server</a>。数据授权 CC BY-SA 4.0，转用请注明“二十五史人物传”。</p>"""
+<p>写给 AI 的用法说明见 <a href="llms.txt">llms.txt</a>。数据授权 CC BY-SA 4.0，转用请注明“二十五史人物传”。</p>"""
     (OUT / "about.html").write_text(page("说明", body, 0, index=False), encoding="utf-8")
 
 
