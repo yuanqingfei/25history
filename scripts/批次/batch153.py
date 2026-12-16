@@ -71,6 +71,7 @@ DEFNAME = {"王莽（新）": "王莽", "丙吉": "邴吉", "丙显": "邴显", 
 
 import glob, yaml
 IDX = {}
+MINE = {}   # 本批已建之文件（重跑时沿用其编号，不作为已立传他人）
 for f in glob.glob(str(ROOT / "人物" / "*" / "*.md")):
     if "/_" in f:
         continue
@@ -84,6 +85,8 @@ for f in glob.glob(str(ROOT / "人物" / "*" / "*.md")):
     if not re.search(r"秦|汉|新", str(y.get("时代") or "")):
         continue
     stem = os.path.basename(f)[:-3]
+    if str(y.get("id", "")).startswith("HS019"):
+        MINE[stem] = y["id"]; continue
     for n in [y.get("姓名")] + list(y.get("别称") or []):
         if n and len(n) >= 2:
             IDX.setdefault(n, set()).add(stem)
@@ -104,7 +107,7 @@ for i in range(len(R)):
 
 T = lambda i: S("汉书", "19下", R[i]["段"], R[i]["句"])
 ALLROWS = [r for r in rows() if not r["表"].endswith("_百官公卿表人物表.tsv")]
-names_all = {base(r["正名"]) for r in ALLROWS} | {p.stem for p in (ROOT / "人物").glob("*/*.md")}
+names_all = {base(r["正名"]) for r in ALLROWS} | ({p.stem for p in (ROOT / "人物").glob("*/*.md")} - set(MINE))
 roster, n_hx, n_new = [], 0, 0
 k_id = 0
 plan = []
@@ -143,6 +146,7 @@ old = {}
 if rp.exists():
     for ln in rp.read_text(encoding="utf-8").splitlines()[1:]:
         c = ln.split("\t"); old[c[1]] = c[0]
+old.update(MINE)
 mx = max([0] + [int(v.split("-")[1]) for v in old.values()])
 for p in plan:
     nm = p[1]
