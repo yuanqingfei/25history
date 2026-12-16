@@ -175,6 +175,12 @@ def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan
     meta.setdefault("校对状态", "据 TLS 中华书局点校本（简体工作文本）；已对校")
     from caiding import load as _cd_load, apply_ruling as _cd_apply   # 用户改判优先于自动品评
     _cd_apply(meta, _cd_load().get(meta.get("id")))
+    _sfx = ROOT / "docs" / "身份修订.tsv"   # 身份统一修订（帝王只用于天子；诸侯王、诸侯国君为国王），重跑批次不被冲掉
+    if _sfx.exists():
+        for _ln in _sfx.read_text(encoding="utf-8").splitlines()[1:]:
+            _c = _ln.split("\t")
+            if len(_c) >= 4 and _c[0] == meta.get("id"):
+                meta["身份"] = _c[3]
     from scanreview import merge as _sr_merge   # 全史扫描逐条复核结果（docs/扫描复核.tsv）
     houshi, huxian, scan_note, _rv = _sr_merge(meta.get("id"), houshi, huxian, scan_note)
     if _rv and reviewed is None:
