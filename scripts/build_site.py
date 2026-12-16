@@ -237,25 +237,49 @@ def build_people(people, fam_of, depth=1):
 # ───────────── 家族页 ─────────────
 def build_families(fams, people, names):
     MERMAID = '<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";m.initialize({startOnLoad:true});</script>'
+    # 成员超过 30 人的大家族：世系图可缩放、拖动（滚轮/双指缩放，拖动平移，另有按钮与全屏）
+    PANZOOM = (
+        '<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>'
+        '<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";'
+        'm.initialize({startOnLoad:false,maxTextSize:500000,maxEdges:5000});'
+        'const box=document.querySelector(".pz");await m.run({nodes:[box.querySelector(".mermaid")]});'
+        'const svg=box.querySelector("svg");const vb=svg.viewBox.baseVal;if(vb&&vb.width){box.style.height=Math.max(360,Math.min(innerHeight*0.75,box.clientWidth*vb.height/vb.width*1.6))+"px";}svg.removeAttribute("style");svg.setAttribute("width","100%");svg.setAttribute("height","100%");'
+        'const z=svgPanZoom(svg,{zoomEnabled:true,controlIconsEnabled:false,fit:true,center:true,minZoom:0.2,maxZoom:40,zoomScaleSensitivity:0.3,dblClickZoomEnabled:true});'
+        'const B=(c,f)=>box.querySelector(c).onclick=f;B(".zin",()=>z.zoomIn());B(".zout",()=>z.zoomOut());B(".zfit",()=>{z.resize();z.fit();z.center();});'
+        'B(".zfs",()=>{document.fullscreenElement?document.exitFullscreen():box.requestFullscreen();});'
+        'document.addEventListener("fullscreenchange",()=>setTimeout(()=>{z.resize();z.fit();z.center();},100));'
+        'let t0=null;svg.addEventListener("touchstart",e=>{if(e.touches.length==2){t0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}},{passive:true});'
+        'svg.addEventListener("touchmove",e=>{if(e.touches.length==2&&t0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);z.zoomBy(d/t0);t0=d;e.preventDefault();}},{passive:false});'
+        'svg.addEventListener("touchend",()=>t0=null);</script>'
+        '<style>.pz{position:relative;height:75vh;border:1px solid var(--line);background:#fff;overflow:hidden;touch-action:none}'
+        '.pz .mermaid{border:0;padding:0;height:100%;margin:0}.pz:fullscreen{height:100vh}'
+        '.pzbar{position:absolute;right:8px;top:8px;z-index:2;display:flex;gap:4px}'
+        '.pzbar button{font:inherit;font-size:14px;min-width:32px;padding:2px 8px;border:1px solid #bbb;background:#fafafa;border-radius:4px;cursor:pointer}'
+        '.pzhint{color:#888;font-size:13px}</style>')
     from infobox import family_block
     for fp, meta, parts in fams:
         name = fp.stem
         mem = meta.get("成员") or []
         blk = family_block(fp, meta)
         mer = re.search(r"```mermaid\n(.*?)```", blk, re.S)[1]
+        big = len(mem) > 30
         rows = []
         for m in sorted(mem, key=lambda m: (not str(m.get("世代", "")).isdigit(), str(m.get("世代", "")).zfill(3))):
             link = f'<a href="../p/{E(m["id"])}.html">{E(m["姓名"])}</a>' if m["id"] in people else f'{E(m["姓名"])}<span class="sub">（未立传）</span>'
             rows.append(f'<tr><td>{E(str(m.get("世代", "")))}</td><td>{link}</td><td>{E(m.get("关系", ""))}</td></tr>')
         b = [f'<article data-pagefind-body><h1>{E(name)}</h1><span hidden data-pagefind-filter="类型">家族</span>',
-             f'<p class="sub">{E(meta.get("时代", ""))}</p><h2>世系图</h2><pre class="mermaid">{E(mer)}</pre>',
+             f'<p class="sub">{E(meta.get("时代", ""))}</p><h2>世系图</h2>' + (
+                 f'<p class="pzhint">成员较多，图可缩放、拖动：滚轮或双指缩放，按住拖动平移，双击放大。</p>'
+                 f'<div class="pz"><div class="pzbar"><button class="zin" title="放大">＋</button><button class="zout" title="缩小">－</button>'
+                 f'<button class="zfit" title="复位">复位</button><button class="zfs" title="全屏">全屏</button></div>'
+                 f'<pre class="mermaid">{E(mer)}</pre></div>' if big else f'<pre class="mermaid">{E(mer)}</pre>'),
              "<h2>成员</h2><table class=list><tr><th>世代</th><th>成员</th><th>关系</th></tr>" + "".join(rows) + "</table>"]
         if parts.get("main"):
             b += ["<h2>家族记载</h2>"] + [quote_html(q, 1) for q in parts["main"]]
         if meta.get("待补"):
             b.append(f'<div class="note">待补：{E(meta["待补"])}</div>')
         b.append("</article>")
-        (OUT / "f" / f"{name}.html").write_text(page(name, "\n".join(b), 1, extra_head=MERMAID), encoding="utf-8")
+        (OUT / "f" / f"{name}.html").write_text(page(name, "\n".join(b), 1, extra_head=PANZOOM if big else MERMAID), encoding="utf-8")
 
 
 # ───────────── 原文页 ─────────────
