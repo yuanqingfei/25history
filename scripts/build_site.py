@@ -119,6 +119,38 @@ table.list{border-collapse:collapse;width:100%;font-size:15px;background:var(--c
 table.list td,table.list th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 #search{margin:18px 0 26px}
 .mermaid{background:#fff;padding:12px;border:1px solid var(--line)}
+.clan-layout{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+.clan-layout h2{margin-top:0}
+.clan-chart{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px}
+.clan-chart:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.clan-tree,.clan-tree ul{display:flex;justify-content:center;list-style:none;margin:0;padding:16px 0 0;position:relative}
+.clan-tree{min-width:max-content;padding-top:0}
+.clan-tree li{position:relative;flex:0 0 auto;text-align:center;padding:16px 4px 0;min-width:80px}
+.clan-tree>li{padding-top:0}
+.clan-tree ul::before,.clan-tree li::before,.clan-tree li::after{content:"";position:absolute;border-color:#9f907d;border-style:solid;border-width:0}
+.clan-tree ul::before{top:0;left:50%;height:16px;border-left-width:1px}
+.clan-tree li::before,.clan-tree li::after{top:0;width:50%;height:16px;border-top-width:1px}
+.clan-tree li::before{right:50%}
+.clan-tree li::after{left:50%;border-left-width:1px}
+.clan-tree li:first-child::before,.clan-tree li:last-child::after{border-top-width:0}
+.clan-tree>li::before,.clan-tree>li::after{content:none}
+.clan-node{display:inline-block;min-width:70px;padding:4px 6px;border:1px solid #b9a992;border-radius:4px;background:#fffdf7;color:var(--ink);line-height:1.35}
+.clan-node small{display:block;font-size:12px;color:#695845}
+.clan-node.emperor{background:#fff0c1;border-color:#b67b32}
+.clan-side{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:14px}
+.clan-side h2{font-size:18px}.clan-side p{margin:8px 0}
+.clan-side blockquote{padding:4px 8px;border-color:var(--line);margin-bottom:9px;font-size:15px}
+.clan-side .src{display:block;white-space:normal}
+@media(max-width:940px){.clan-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:660px){
+  .clan-tree,.clan-tree ul{display:block;min-width:0;padding:0}
+  .clan-tree li{min-width:0;text-align:left;padding:6px 0 0 22px}
+  .clan-tree>li{padding:0}
+  .clan-tree ul::before{content:none}
+  .clan-tree li::before{left:8px;top:0;width:0;height:100%;border-width:0 0 0 1px}
+  .clan-tree li:last-child::before{height:27px}
+  .clan-tree li::after,.clan-tree li:last-child::after{left:8px;top:27px;width:14px;height:0;border-width:1px 0 0}
+}
 .tw{overflow-x:auto;margin:0 0 16px}table.biao{border-collapse:collapse;font-size:14px;line-height:1.6;background:#fff}
 table.biao td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;min-width:3em}
 table.biao tr:target td{background:#fff3d6}table.biao td.pn{color:#aaa;font-size:12px;min-width:2em}
@@ -235,6 +267,77 @@ def build_people(people, fam_of, depth=1):
 
 
 # ───────────── 家族页 ─────────────
+HAN_OVERVIEW = "西汉刘氏宗室"
+HAN_MAIN = "汉（刘氏）"
+HAN_YAN = "燕王刘泽（刘氏）"
+HAN_BRANCHES = (HAN_MAIN, "楚元王（刘氏）", "齐悼惠王（刘氏）", "刘（淮南厉王）",
+                "代孝王（刘氏）", "梁孝王（刘氏）", "孝景五宗（刘氏）", "武帝三王（刘氏）", HAN_YAN)
+HAN_TRUNK = {
+    "太公": "太上皇", "刘邦": "高祖", "刘交": "楚元王",
+    "刘肥": "齐悼惠王", "刘盈": "惠帝", "刘恒": "文帝", "刘长": "淮南厉王",
+    "刘参": "代孝王", "刘武（梁孝王）": "梁孝王", "刘启": "景帝", "刘彻": "武帝",
+}
+
+
+def family_card(name, detail):
+    return (f'<div class="card"><a href="../f/{E(name)}.html">{E(name)}</a>'
+            f'<br><span class="sub">{E(detail)}</span></div>')
+
+
+def build_han_overview(fams, people):
+    families = {path.stem: meta for path, meta, _ in fams}
+    members = {m["姓名"]: m for m in families[HAN_MAIN]["成员"]}
+    trunk = {members[name]["id"]: (members[name], label) for name, label in HAN_TRUNK.items()}
+    root = members["太公"]["id"]
+    children = collections.defaultdict(list)
+    for pid, (member, _) in trunk.items():
+        if pid != root:
+            father = member.get("父")
+            if father not in trunk:
+                raise ValueError(f'{member["姓名"]}的父系未能接入西汉刘氏宗室主干')
+            children[father].append(pid)
+
+    def node(pid):
+        member, label = trunk[pid]
+        person = people.get(pid)
+        name = member["姓名"].split("（")[0]
+        text = f'{E(name)}<small>{E(label)}</small>'
+        if person:
+            emperor = " emperor" if person[1].get("身份") == "帝王" else ""
+            box = f'<a class="clan-node{emperor}" href="../p/{E(pid)}.html">{text}</a>'
+        else:
+            box = f'<span class="clan-node">{text}</span>'
+        descendants = children[pid]
+        return f'<li>{box}' + ('<ul>' + "".join(map(node, descendants)) + '</ul>' if descendants else '') + '</li>'
+
+    cards = "".join(family_card(name, f'{len(families[name]["成员"])} 人')
+                    for name in HAN_BRANCHES if name != HAN_YAN)
+    yan_sources = "".join(quote_html(loc_info(loc), 1) for loc in (
+        "史记·51·7｜燕王刘泽者，诸刘远属也。",
+        "汉书·35·5｜燕王刘泽，高祖从祖昆弟也。",
+    ))
+    body = f"""<article data-pagefind-body>
+<p class="sub"><a href="../list/families.html#t1">返回家族索引</a></p>
+<h1>{HAN_OVERVIEW}</h1><span hidden data-pagefind-filter="类型">家族</span>
+<p>从太公到高祖及各支的主要人物。点姓名可读人物传，各支的完整世系见下方。</p>
+<div class="clan-layout">
+<section aria-labelledby="clan-heading">
+<h2 id="clan-heading">宗室主干</h2>
+<div class="clan-chart" role="region" aria-labelledby="clan-heading" tabindex="0">
+<ul class="clan-tree">{node(root)}</ul></div>
+</section>
+<aside class="clan-side" aria-labelledby="yan-heading">
+<h2 id="yan-heading">燕王刘泽一支</h2>
+{yan_sources}
+<p>两书均记刘泽与高祖同宗，未载可接入主干的具体父祖，世系待考。</p>
+<p><a href="{HAN_YAN}.html">查看燕王刘泽一支</a></p>
+</aside>
+</div>
+<section><h2>宗室各支</h2><div class="grid">{cards}</div></section>
+</article>"""
+    (OUT / "f" / f"{HAN_OVERVIEW}.html").write_text(page(HAN_OVERVIEW, body, 1), encoding="utf-8")
+
+
 def build_families(fams, people, names):
     MERMAID = ('<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";import elk from "https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0/dist/mermaid-layout-elk.esm.min.mjs";m.registerLayoutLoaders(elk);m.initialize({startOnLoad:false,layout:"elk",elk:{mergeEdges:false},flowchart:{curve:"linear"}});const HL=svg=>{const ed=[...svg.querySelectorAll("path[data-edge]")];svg.querySelectorAll("g.node").forEach(g=>{const id=g.id.replace(/^.*flowchart-/,"").replace(/-[0-9]+$/,"");const mine=ed.filter(p=>{const k=p.id.replace(/^.*?L_/,"L_");const t=k.replace(/_[0-9]+$/,"");return t.startsWith("L_"+id+"_")||t.endsWith("_"+id);});const on=()=>{svg.classList.add("hlon");mine.forEach(p=>p.classList.add("hl"));g.classList.add("hln");};const off=()=>{svg.classList.remove("hlon");mine.forEach(p=>p.classList.remove("hl"));g.classList.remove("hln");};g.addEventListener("mouseenter",on);g.addEventListener("mouseleave",off);g.addEventListener("click",()=>{g.classList.contains("hln")?off():(svg.querySelectorAll(".hln").forEach(x=>x.dispatchEvent(new Event("mouseleave"))),on());});});};await m.run();document.querySelectorAll(".mermaid svg").forEach(HL);</script><style>svg.hlon path[data-edge]{opacity:.12}svg.hlon path[data-edge].hl{opacity:1;stroke-width:3px!important}svg.hlon marker{opacity:1}g.node{cursor:pointer}g.node.hln rect{stroke-width:3px!important}</style>')
     # 世系图用 ELK 布局，连线为直角折线、同父子女共用总线。成员超过 30 人的大家族：世系图可缩放、拖动（滚轮/双指缩放，拖动平移，另有按钮与全屏）
@@ -257,10 +360,11 @@ def build_families(fams, people, names):
         '.pzbar button{font:inherit;font-size:14px;min-width:32px;padding:2px 8px;border:1px solid #bbb;background:#fafafa;border-radius:4px;cursor:pointer}'
         '.pzhint{color:#888;font-size:13px}</style>')
     from infobox import family_block
+    person_paths = {pid: p for pid, (p, _, _) in people.items()}
     for fp, meta, parts in fams:
         name = fp.stem
         mem = meta.get("成员") or []
-        blk = family_block(fp, meta)
+        blk = family_block(fp, meta, person_paths, names)
         mer = re.search(r"```mermaid\n(.*?)```", blk, re.S)[1]
         big = len(mem) > 30
         rows = []
@@ -280,6 +384,7 @@ def build_families(fams, people, names):
             b.append(f'<div class="note">待补：{E(meta["待补"])}</div>')
         b.append("</article>")
         (OUT / "f" / f"{name}.html").write_text(page(name, "\n".join(b), 1, extra_head=PANZOOM if big else MERMAID), encoding="utf-8")
+    build_han_overview(fams, people)
 
 
 # ───────────── 原文页 ─────────────
@@ -400,25 +505,30 @@ def build_lists(people, fams, names):
 
     groups = collections.OrderedDict((g, []) for g, _ in FAM_ERAS)
     for fp, m, _ in fams:
+        name = fp.stem
+        if name in HAN_BRANCHES:
+            if name == HAN_MAIN:
+                g, k = fam_era(m["时代"])
+                groups[g].append((k, HAN_OVERVIEW, FAM_CAT[name], family_card(HAN_OVERVIEW, "主干世系 · 九个家族页面")))
+            continue
         g, k = fam_era(m.get("时代") or "")
-        groups[g].append((k, fp.stem, fp, m))
+        detail = f'{m.get("时代") or ""} · {len(m.get("成员") or [])} 人'
+        groups[g].append((k, name, FAM_CAT.get(name, "未分类"), family_card(name, detail)))
     tabs, panes = [], []
     for i, (g, items) in enumerate((g, v) for g, v in groups.items() if v):
         tid = f"t{i}"
         tabs.append(f'<button class=tab data-t="{tid}">{E(g)}<span class=sub> {len(items)}</span></button>')
-        card = lambda fp, m: (f'<div class=card><a href="../f/{E(fp.stem)}.html">{E(fp.stem)}</a>'
-                              f'<br><span class=sub>{E(m.get("时代") or "")} · {len(m.get("成员") or [])} 人</span></div>')
         items = sorted(items, key=lambda x: (x[0], x[1]))
         if g == "先秦":   # 先秦再按姓分组：上古八大姓在前，其余有姓者次之，姓不详者殿后
             by = collections.defaultdict(list)
-            for _, _, fp, m in items:
-                by[fam_xing(fp.stem)].append(card(fp, m))
+            for _, name, _, card in items:
+                by[fam_xing(name)].append(card)
             order = sorted(by, key=lambda x: (XING_ORDER.index(x) if x in XING_ORDER else 50 if x != "姓不详" else 99, x))
             inner = "".join(f'<h3 class=xing>{E(x)}<span class=sub> {len(by[x])}</span></h3><div class=grid>' + "".join(by[x]) + "</div>" for x in order)
         else:   # 秦汉以后按家族类别分组（docs/家族分类.tsv），未登记者殿后
             by = collections.defaultdict(list)
-            for _, _, fp, m in items:
-                by[FAM_CAT.get(fp.stem, "未分类")].append(card(fp, m))
+            for _, _, category, card in items:
+                by[category].append(card)
             order = sorted(by, key=lambda x: (FAM_CAT_ORDER.index(x) if x in FAM_CAT_ORDER else 50, x))
             inner = "".join(f'<h3 class=xing>{E(x)}<span class=sub> {len(by[x])}</span></h3><div class=grid>' + "".join(by[x]) + "</div>" for x in order)
         panes.append(f'<section class=pane id="{tid}"><h2>{E(g)}</h2>' + inner + "</section>")
