@@ -40,6 +40,8 @@ scripts/neighbors.tsv           每部书必查的相邻史书
 scripts/leizhuan.tsv            类传→默认品评
 ```
 
+> 接手开发的 AI 或协作者：先读 [HANDOFF.md](HANDOFF.md)。
+
 ## 用法
 
 ```bash
