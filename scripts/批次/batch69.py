@@ -75,6 +75,10 @@ for d in D:
 for nm, z in D2:
     i = OLD2.get(nm) or f"SJ067-{next(seq):03d}"; ids[nm] = i; rows.append([i, nm, nm.split("（")[0], "", "待立传", ""])
 for nm, _, _ in OTH:
+    if nm == "蘧伯玉":
+        next(seq)  # 保留原编号空位
+        rows.append(["SJ031-036", "蘧瑗", nm, "", "已立传", "人物/史记/蘧瑗.md"])
+        continue
     i = f"SJ067-{next(seq):03d}"; ids[nm] = i; rows.append([i, nm, nm, "", "待立传", ""])
 from pathlib import Path
 fp = Path("人物") / ROSTER
@@ -135,10 +139,12 @@ for nm, z in D2:
     M(nm, meta, [p(pn), s(110, "其四十有二人，无年及不见书传者纪于左")], hx=hx)
 
 for nm, note, pns in OTH:
+    if nm == "蘧伯玉":
+        continue  # 已并入卷31蘧瑗
     meta = dict(身份="士民" if nm not in ("蘧伯玉", "孟公绰", "陈司败", "壶黡") else "臣属", 备注=note, 检索词=[nm])
     if nm in ("冉雍父", "商瞿母"):
         meta["无名"] = True; meta["检索词"] = ["仲弓父，贱人"] if nm == "冉雍父" else ["瞿母请之"]
-    k = {"蘧伯玉": ("上中", 445, "蘧伯玉"), "铜鞮伯华": ("中中", 423, "铜鞮伯华"), "陈子禽": ("中中", 526, "陈子禽"), "陈司败": ("中中", 525, "陈司败")}.get(nm)
+    k = {"铜鞮伯华": ("中中", 423, "铜鞮伯华"), "陈子禽": ("中中", 526, "陈子禽"), "陈司败": ("中中", 525, "陈司败")}.get(nm)
     jd = "西汉" if nm == "杨何" else ("战国" if nm in ("𫘛臂子弘", "矫子庸疵", "周子家竖", "光子乘羽", "田子庄何", "王子中同") else "春秋")
     M(nm, meta, [p(x) for x in pns], hx=X(nm) + ([gj(*k)] if k else []), 时代=jd)
 
