@@ -56,7 +56,8 @@ for n, rel, t in [("少帝（前）", "孝惠后宫美人子，张皇后名为�
                   ("刘太", "孝惠后宫子（平昌侯，吕王，济川王）", "立皇子平昌侯太为吕王")]:
     pn = 14 if n == "刘太" else 11 if n == "少帝（前）" else 10
     M(n, 4, rel + "。" + HOU, Q9(pn, t))
-mem_fix = [m for m in mem if m["世代"] == 4 and m["id"] != ID["孝惠皇后"][0]]
+HOUGONG = ["少帝（前）", "刘彊", "刘不疑", "刘弘", "刘朝", "刘武（孝惠子）", "刘太"]
+mem_fix = [m for m in mem if m["id"] in {ID[n][0] for n in HOUGONG}]   # 只限孝惠后宫诸子（原先误取第4代全体）
 for m in mem_fix:
     m["其他关系"] = [{"对象": ID["刘盈"][0], "关系": "父？"}]
 S12 = lambda pn, t: L("史记", "12", pn, t)
