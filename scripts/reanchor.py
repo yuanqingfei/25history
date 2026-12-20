@@ -37,7 +37,12 @@ def process(path: Path, cm, ctx):
         if old:
             hl = yaml_without(hl, name)
         body, cur = split_section(body, name)
-        lists[name] = cur + [x for x in old if x not in cur]
+        seen, uniq = set(), []                      # 去重：同一定位符（简写后相同）只留一条
+        for x in cur + old:
+            k = short(x)
+            if k not in seen:
+                seen.add(k); uniq.append(x)
+        lists[name] = uniq
     bl = []
     for line in body.split("\n"):
         r = parse_line(line)
