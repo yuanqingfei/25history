@@ -8,7 +8,7 @@ from lizhuan import S
 from addhx import add
 
 ps, res = final2()
-res = [{"徐偃": "徐偃（松兹侯）"}.get(r, r) for r in res]
+res = [{"徐偃": "徐偃（松兹侯）", "王翳": "王翳（杜衍侯）"}.get(r, r) for r in res]
 NOTE = {}
 for i, d in enumerate(ps):
     if d["段"] == 107 and d["名"] == "昌":
