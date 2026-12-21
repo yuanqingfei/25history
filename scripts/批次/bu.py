@@ -27,7 +27,11 @@ def bu(name, loc, after="末", head="", book="史记"):
     ins = len(lines)
     while ins > 0 and not lines[ins - 1].strip():
         ins -= 1
-    if after != "末":
+    if after == "首":   # 插在正文最前（第一条引文或小标题之前）
+        ins = next((i for i, l in enumerate(lines) if l.startswith(("> ", "### "))), ins)
+        lines[ins:ins] = [f"> {loc}", ""]
+        ins = None
+    if ins is not None and after != "末":
         hit = [i for i, l in enumerate(lines) if l.startswith("> ") and loc_of(l).split("｜")[0] == after]
         if hit:
             ins = hit[-1] + 1
@@ -42,8 +46,9 @@ def bu(name, loc, after="末", head="", book="史记"):
                     j = k + 1; ins = j
                 else:
                     break
-    new = ([""] + [f"### {head}"] if head else []) + ["", f"> {loc}"]
-    lines[ins:ins] = new
+    if ins is not None:
+        new = ([""] + [f"### {head}"] if head else []) + ["", f"> {loc}"]
+        lines[ins:ins] = new
     body = "\n".join(lines)
     if not body.endswith("\n\n"):
         body = body.rstrip("\n") + "\n\n"

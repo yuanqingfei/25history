@@ -122,7 +122,7 @@ BU_TSV = ROOT / "docs" / "补正文.tsv"
 
 
 def load_bu():
-    """docs/补正文.tsv：编号、定位符、插在（某定位符“书·卷·段”之后，或“末”）、小标题——后书（如汉书）补入已立传者正文的条目"""
+    """docs/补正文.tsv：编号、定位符、插在（某定位符“书·卷·段”之后，或“末”“首”）、小标题——后书（如汉书）补入已立传者正文的条目"""
     out = {}
     if BU_TSV.exists():
         for ln in BU_TSV.read_text(encoding="utf-8").splitlines()[1:]:
@@ -139,7 +139,9 @@ def apply_bu(pid, main):
         if loc_key(loc) in {loc_key(l) for l in main if not l.startswith("### ")}:
             continue
         idx = len(main)
-        if after != "末":
+        if after == "首":   # 插在正文最前
+            idx = 0
+        elif after != "末":
             hit = [i for i, l in enumerate(main) if not l.startswith("### ") and loc_of(l).split("｜")[0] == after]
             if hit:
                 idx = hit[-1] + 1
