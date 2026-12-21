@@ -35,14 +35,16 @@ def bu(name, loc, after="末", head="", book="史记"):
         hit = [i for i, l in enumerate(lines) if l.startswith("> ") and loc_of(l).split("｜")[0] == after]
         if hit:
             ins = hit[-1] + 1
-            same = {loc_key(ln.split("\t")[1]) for ln in BU_TSV.read_text(encoding="utf-8").splitlines()[1:]
-                    if ln.split("\t")[0] == pid and len(ln.split("\t")) > 2 and ln.split("\t")[2] == after and loc_key(ln.split("\t")[1]) != loc_key(loc)}
+            rows = [ln.split("\t") + [""] * 4 for ln in BU_TSV.read_text(encoding="utf-8").splitlines()[1:]]
+            rows = [c for c in rows if c[0] == pid and c[2] == after and loc_key(c[1]) != loc_key(loc)]
+            same = {loc_key(c[1]) for c in rows}
+            heads = {f"### {c[3]}" for c in rows if c[3]}
             j = ins   # 同一锚点后已补入的条目，按登记顺序排在其后
             while True:
                 k = j
                 while k < len(lines) and not lines[k].strip():
                     k += 1
-                if k < len(lines) and lines[k].startswith("> ") and loc_key(lines[k]) in same:
+                if k < len(lines) and (lines[k] in heads or (lines[k].startswith("> ") and loc_key(lines[k]) in same)):
                     j = k + 1; ins = j
                 else:
                     break

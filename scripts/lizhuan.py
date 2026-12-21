@@ -145,8 +145,11 @@ def apply_bu(pid, main):
             hit = [i for i, l in enumerate(main) if not l.startswith("### ") and loc_of(l).split("｜")[0] == after]
             if hit:
                 idx = hit[-1] + 1
-                while idx < len(main) and not main[idx].startswith("### ") and loc_key(main[idx]) in {loc_key(x) for x, _, _ in load_bu().get(pid, [])}:
-                    idx += 1   # 同一锚点后多条补文按登记顺序排列
+                bus = load_bu().get(pid, [])
+                bkeys = {loc_key(x) for x, _, _ in bus}
+                bheads = {f"### {h}" for _, _, h in bus if h}
+                while idx < len(main) and (main[idx] in bheads or (not main[idx].startswith("### ") and loc_key(main[idx]) in bkeys)):
+                    idx += 1   # 同一锚点后多条补文（含其小标题）按登记顺序排列
         main[idx:idx] = ([f"### {head}"] if head else []) + [loc]
     return main
 
