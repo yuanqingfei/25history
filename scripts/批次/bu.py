@@ -29,7 +29,7 @@ def bu(name, loc, after="末", head="", book="史记"):
         ins -= 1
     if after == "首":   # 插在正文最前（第一条引文或小标题之前）
         ins = next((i for i, l in enumerate(lines) if l.startswith(("> ", "### "))), ins)
-        lines[ins:ins] = [f"> {loc}", ""]
+        lines[ins:ins] = ([f"### {head}", ""] if head else []) + [f"> {loc}", ""]
         ins = None
     if ins is not None and after != "末":
         hit = [i for i, l in enumerate(lines) if l.startswith("> ") and loc_of(l).split("｜")[0] == after]
