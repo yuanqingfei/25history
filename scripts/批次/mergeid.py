@@ -33,3 +33,16 @@ def merge(MERGE, delete=()):
 def daibu_of(*names):
     p = ROOT / "docs" / "待补互见.tsv"
     return [ln.split("\t")[1] for ln in p.read_text(encoding="utf-8").splitlines()[1:] if ln.split("\t")[0] in names]
+
+
+def set_built(pid, name, file):
+    """把人物表中编号为 pid 的各行改为正名 name、已立传、文件 file。"""
+    for f in (ROOT / "人物").glob("*/_*人物表.tsv"):
+        L = f.read_text(encoding="utf-8").splitlines(); ch = False
+        for k, ln in enumerate(L):
+            c = ln.split("\t")
+            if len(c) >= 6 and c[0] == pid:
+                c[1], c[4], c[5] = name, "已立传", file
+                L[k] = "\t".join(c); ch = True
+        if ch:
+            f.write_text("\n".join(L) + "\n", encoding="utf-8")
