@@ -180,6 +180,8 @@ def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan
     meta.setdefault("校对状态", "据 TLS 中华书局点校本（简体工作文本）；已对校")
     from gujin_rating import apply as apply_gujin
     pingping, huxian = apply_gujin(meta, pingping, huxian)
+    from pingping import apply as _pp_apply   # 统一补评（docs/品评.tsv），只对未评者生效
+    pingping = _pp_apply(meta, pingping)
     from caiding import load as _cd_load, apply_ruling as _cd_apply   # 用户改判优先于自动品评
     _cd_apply(meta, _cd_load().get(meta.get("id")))
     _sfx = ROOT / "docs" / "身份修订.tsv"   # 身份统一修订（帝王只用于天子；诸侯王、诸侯国君为国王），重跑批次不被冲掉
