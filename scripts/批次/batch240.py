@@ -68,7 +68,7 @@ for i, (nm, t, note, main, terms, era, role, wm, ds, ex) in enumerate(NEW, 1):
     if ds:
         kw["消歧"] = ds
     kw.update(ex)
-    z.person(i, nm, t, note, main, terms, era=era, **kw)
+    z.person(i + 100, nm, t, note, main, terms, era=era, **kw)
 BUILD = ["解忧", "翁归靡", "元贵靡", "泥靡", "相夫", "安日", "末振将", "番丘", "卑爰疐", "赖丹", "姑翼"]
 for nm in BUILD:
     z.defer(nm, nm, p(8))
