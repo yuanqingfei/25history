@@ -26,7 +26,7 @@ from fm import alias
 from skipcommon import COMMON
 
 BOOK, PRE = "三国志", "SGZ"
-WUZHONG = ("王业（散骑常侍）", "安国（于窴王）", "王章（八厨）", "王谦", "李丰（袁术将）", "王皇后（齐王芳）", "太公望", "周公", "孙云")   # 自动互见常误中者
+WUZHONG = ("文武（文休子）", "王楷", "李将军（华佗所诊）", "杜氏（郭满妻）", "高望", "张喜", "张恭（中常侍）", "王业（散骑常侍）", "安国（于窴王）", "王章（八厨）", "王谦", "李丰（袁术将）", "王皇后（齐王芳）", "太公望", "周公", "孙云")   # 自动互见常误中者
 hxj.ERA = re.compile(r"^(?!.*(西汉|商|秦|前汉)).*(灵|献|三国|魏|蜀|吴|晋|群雄|桓帝|东汉末)")
 
 
@@ -172,7 +172,7 @@ def run(J, title, NEW="", DEFER="", BU="", FAM=None, era="三国魏", SKIP=(), A
         base = re.sub(r"（.*", "", nm)
         t = o.get("称", base)
         r = old.get(nm)
-        if r and r[5] and not (r[4] == "已立传" and r[5].startswith(BOOK) and nm in mine):
+        if r and r[5] and not (f"/{BOOK}/" in r[5] and nm in mine):
             clash.append(f"{nm}（{r[0]}·{r[3][:20]}）"); continue
         pid = r[0] if r else newid(nm)
         rows[nm] = [pid, nm, t, note, "待立传", ""]

@@ -25,5 +25,8 @@ for j in range(a, b + 1):
     if j == b: git("add", "-A")
     else: git("add", str(rd), str(bt), str(ro), *ids.get(j, []))
     git("commit", "-qm", f"三国志卷{j} {title}：新立{len(nn)}人（{'、'.join(re.sub('（.*', '', x) for x in main)}等）")
+subprocess.run(["git", "fetch", "-q", "origin", "main"], check=True)
+r = subprocess.run(["git", "-c", "user.name=Claude", "-c", "user.email=noreply@anthropic.com", "rebase", "-q", "origin/main"], capture_output=True, text=True)
+if r.returncode: raise SystemExit("rebase 冲突：" + r.stdout[-400:] + r.stderr[-400:])
 print(subprocess.run(["git", "-c", "push.negotiate=true", "push", "-q"], capture_output=True, text=True).stderr[-300:])
 print(git("log", "--oneline", f"-{b-a+1}"))

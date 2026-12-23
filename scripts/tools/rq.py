@@ -2,7 +2,7 @@
 import sys, re; sys.path.insert(0, "scripts")
 from corpus import juan_paras
 def cut(m):
-    t = m.group(0); return t if len(t) <= 180 else t[:55] + "…〔略%d〕…" % (len(t) - 90) + t[-35:]
+    t = m.group(0); return t if len(t) <= 100 else t[:36] + "…" + t[-22:]
 for j in sys.argv[1:]:
     print("####", j)
     for i, t in enumerate(juan_paras("三国志", j), 1):
