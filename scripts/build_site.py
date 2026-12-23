@@ -267,15 +267,30 @@ def build_people(people, fam_of, depth=1):
 
 
 # ───────────── 家族页 ─────────────
-HAN_OVERVIEW = "西汉刘氏宗室"
+HAN_OVERVIEW = "两汉刘氏宗室"
+HAN_OVERVIEW_OLD = "西汉刘氏宗室"   # 旧网址，跳转到新页
 HAN_MAIN = "汉（刘氏）"
+HAN_EAST = "东汉（刘氏）"
 HAN_YAN = "燕王刘泽（刘氏）"
 HAN_BRANCHES = (HAN_MAIN, "楚元王（刘氏）", "齐悼惠王（刘氏）", "刘（淮南厉王）",
-                "代孝王（刘氏）", "梁孝王（刘氏）", "孝景五宗（刘氏）", "武帝三王（刘氏）", HAN_YAN)
+                "代孝王（刘氏）", "梁孝王（刘氏）", "孝景五宗（刘氏）", "武帝三王（刘氏）", "宣元六王（刘氏）", HAN_EAST, HAN_YAN)
+# 主干：姓名 → 标注。父子关系取各家族记录（含外戚家族中所记的帝王父子）；家族记录之间缺的两处见 HAN_LINKS
 HAN_TRUNK = {
     "太公": "太上皇", "刘邦": "高祖", "刘交": "楚元王",
     "刘肥": "齐悼惠王", "刘盈": "惠帝", "刘恒": "文帝", "刘长": "淮南厉王",
     "刘参": "代孝王", "刘武（梁孝王）": "梁孝王", "刘启": "景帝", "刘彻": "武帝",
+    "刘弗陵": "昭帝", "刘据": "戾太子", "刘进": "史皇孙", "刘询": "宣帝", "刘髆": "昌邑哀王", "刘贺（昌邑王）": "废帝",
+    "刘奭": "元帝", "刘骜": "成帝", "刘康（定陶共王）": "定陶共王", "刘欣": "哀帝", "刘舆（中山孝王）": "中山孝王", "刘衎": "平帝",
+    "刘发（长沙定王）": "长沙定王", "刘买（舂陵侯）": "舂陵节侯", "刘外": "郁林太守", "刘回（巨鹿都尉）": "巨鹿都尉",
+    "刘钦（南顿君）": "南顿令", "刘縯": "齐武王", "刘秀": "光武帝", "刘庄": "明帝", "刘炟": "章帝", "刘肇": "和帝", "刘隆（殇帝）": "殇帝",
+    "刘庆（清河孝王）": "清河孝王", "刘祜": "安帝", "刘保": "顺帝", "刘炳": "冲帝",
+    "刘伉（千乘贞王）": "千乘贞王", "刘宠（乐安夷王）": "乐安夷王", "刘鸿（勃海孝王）": "勃海孝王", "刘缵": "质帝",
+    "刘开（河间孝王）": "河间孝王", "刘翼（蠡吾侯）": "蠡吾侯", "刘志（桓帝）": "桓帝",
+    "刘淑（解渎亭侯）": "解渎亭侯", "刘苌（解渎亭侯）": "解渎亭侯", "刘宏（灵帝）": "灵帝", "刘辩（少帝）": "少帝", "刘协（献帝）": "献帝",
+}
+HAN_LINKS = {   # 子 → (父, 依据)：两个家族记录之间的连接
+    "刘发（长沙定王）": ("刘启", "后汉书·1上·2｜出自景帝生长沙定王发"),
+    "刘舆（中山孝王）": ("刘奭", "汉书·80·24｜冯昭仪生中山孝王兴"),
 }
 
 
@@ -286,16 +301,23 @@ def family_card(name, detail):
 
 def build_han_overview(fams, people):
     families = {path.stem: meta for path, meta, _ in fams}
-    members = {m["姓名"]: m for m in families[HAN_MAIN]["成员"]}
+    members, father = {}, {}
+    for meta in families.values():
+        for m in meta.get("成员") or []:
+            members.setdefault(m["姓名"], m)
+            if m.get("父"):
+                father.setdefault(m["id"], m["父"])
+    for child, (dad, _) in HAN_LINKS.items():
+        father[members[child]["id"]] = members[dad]["id"]
     trunk = {members[name]["id"]: (members[name], label) for name, label in HAN_TRUNK.items()}
     root = members["太公"]["id"]
     children = collections.defaultdict(list)
     for pid, (member, _) in trunk.items():
         if pid != root:
-            father = member.get("父")
-            if father not in trunk:
-                raise ValueError(f'{member["姓名"]}的父系未能接入西汉刘氏宗室主干')
-            children[father].append(pid)
+            f = father.get(pid)
+            if f not in trunk:
+                raise ValueError(f'{member["姓名"]}的父系未能接入两汉刘氏宗室主干')
+            children[f].append(pid)
 
     def node(pid):
         member, label = trunk[pid]
@@ -312,14 +334,15 @@ def build_han_overview(fams, people):
 
     cards = "".join(family_card(name, f'{len(families[name]["成员"])} 人')
                     for name in HAN_BRANCHES if name != HAN_YAN)
+    links = "".join(f'<p>{E(c.split("（")[0])}为{E(d.split("（")[0])}之子：</p>' + quote_html(loc_info(loc), 1) for c, (d, loc) in HAN_LINKS.items())
     yan_sources = "".join(quote_html(loc_info(loc), 1) for loc in (
         "史记·51·7｜燕王刘泽者，诸刘远属也。",
         "汉书·35·5｜燕王刘泽，高祖从祖昆弟也。",
     ))
     body = f"""<article data-pagefind-body>
-<p class="sub"><a href="../list/families.html#t1">返回家族索引</a></p>
+<p class="sub"><a href="../list/families.html#t2">返回家族索引</a></p>
 <h1>{HAN_OVERVIEW}</h1><span hidden data-pagefind-filter="类型">家族</span>
-<p>从太公到高祖及各支的主要人物。点姓名可读人物传，各支的完整世系见下方。</p>
+<p>从太公、高祖到西汉诸帝，再由景帝子长沙定王发下传舂陵侯一支至光武及东汉诸帝。点姓名可读人物传，各支的完整世系见下方。</p>
 <div class="clan-layout">
 <section aria-labelledby="clan-heading">
 <h2 id="clan-heading">宗室主干</h2>
@@ -334,8 +357,10 @@ def build_han_overview(fams, people):
 </aside>
 </div>
 <section><h2>宗室各支</h2><div class="grid">{cards}</div></section>
+<section><h2>家族记录之间的连接</h2>{links}</section>
 </article>"""
     (OUT / "f" / f"{HAN_OVERVIEW}.html").write_text(page(HAN_OVERVIEW, body, 1), encoding="utf-8")
+    (OUT / "f" / f"{HAN_OVERVIEW_OLD}.html").write_text(f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url={HAN_OVERVIEW}.html"><a href="{HAN_OVERVIEW}.html">{HAN_OVERVIEW}</a>', encoding="utf-8")
 
 
 def build_families(fams, people, names):
@@ -508,8 +533,8 @@ def build_lists(people, fams, names):
         name = fp.stem
         if name in HAN_BRANCHES:
             if name == HAN_MAIN:
-                g, k = fam_era(m["时代"])
-                groups[g].append((k, HAN_OVERVIEW, FAM_CAT[name], family_card(HAN_OVERVIEW, "主干世系 · 九个家族页面")))
+                for g in ("西汉", "东汉"):
+                    groups[g].append(((0, -1), HAN_OVERVIEW, FAM_CAT[name], family_card(HAN_OVERVIEW, f"西汉、东汉主干世系 · {len(HAN_BRANCHES) - 1} 个家族页面")))
             continue
         g, k = fam_era(m.get("时代") or "")
         detail = f'{m.get("时代") or ""} · {len(m.get("成员") or [])} 人'
@@ -554,9 +579,12 @@ def period(sd):
     return start
 
 
-# 家族页分组：按家族“时代”起点所属的大时期（起点在秦、战国末及以后者归秦汉）
+# 家族页分组：按家族“时代”起点所属的大时期。秦汉一段分秦、西汉、东汉三组：
+# 起点在秦而延及西汉者（汉初功臣、外戚等）归西汉；起点在西汉末、新莽而延及东汉者归东汉；两汉刘氏宗室合为一页，列在西汉、东汉两组。
 FAM_ERAS = [("先秦", ("上古", "五帝", "尧", "舜", "夏", "商", "殷", "西周", "东周", "周", "春秋", "战国")),
-            ("秦汉", ("战国末", "秦", "西汉", "汉", "新", "东汉")),
+            ("秦", ("战国末", "秦")),
+            ("西汉", ("西汉", "汉", "新")),
+            ("东汉", ("两汉之际", "东汉")),
             ("三国两晋南北朝", ("三国", "魏", "蜀", "吴", "西晋", "东晋", "晋", "南朝", "北朝", "宋", "齐", "梁", "陈", "北魏", "东魏", "西魏", "北齐", "北周")),
             ("隋唐五代", ("隋", "唐", "五代")),
             ("宋辽金元", ("北宋", "南宋", "辽", "金", "元")),
@@ -590,12 +618,21 @@ def fam_xing(stem):
 def fam_era(sd):
     """家族“时代”字段 → (大时期, 排序键)。取起点（“—”前），按最长前缀匹配"""
     start = sd.split("—")[0].strip()
+    rest = sd[len(start):]
     best = None
     for gi, (g, keys) in enumerate(FAM_ERAS):
         for ki, k in enumerate(keys):
             if start.startswith(k) and (best is None or len(k) > best[2]):
                 best = (g, (gi, ki), len(k))
-    return (best[0], best[1]) if best else ("其他", (len(FAM_ERAS), 0))
+    if not best:
+        return ("其他", (len(FAM_ERAS), 0))
+    g = best[0]
+    gi = {name: i for i, (name, _) in enumerate(FAM_ERAS)}
+    if g == "秦" and re.search(r"西汉|新莽|东汉", rest):
+        g = "西汉"
+    if g == "西汉" and (start.startswith(("西汉末", "新", "更始")) and "东汉" in rest):
+        g = "东汉"
+    return (g, (gi[g], best[1][1]))
 
 
 FAM_TABS_JS = """<script>(function(){var bs=document.querySelectorAll('.tabs .tab'),ps=document.querySelectorAll('.pane');

@@ -63,6 +63,12 @@ def resolve(cand, me, k):
         hits = [i for i, r in rows.items() if i[:6] == me[:6] and i != me and r["st"] == "已立传" and base(r["nm"]) == one]
         if len(hits) == 1:
             return hits[0]
+    if re.search(r"[王侯]$", cand):
+        for t in (cand, cand[-4:], cand[-3:]):
+            hits = [i for n, i in byfull.items() if n.startswith("刘") and n.endswith("（" + t + "）") and i != me]
+            hh = [i for i in hits if i.startswith("HHS")]
+            if len(hh) == 1: return hh[0]
+            if len(hits) == 1: return hits[0]
     for L in (8, 7, 6, 5, 4, 3, 2):
         if len(cand) < L:
             continue
@@ -103,6 +109,11 @@ for r in rows.values():
             pid = resolve(m.group(1), r["id"], k)
             if pid and pid != r["id"] and pid not in got:
                 EDGES.append((r["id"], k, pid)); got.add(pid)
+# 人工补边：只附入、不并族（跨族连接）
+SOFT_MANUAL = [("刘买（舂陵侯）", "子", "刘发（长沙定王）")]
+for a, k, b in SOFT_MANUAL:
+    EDGES.append((byfull[a], k, byfull[b]))
+SOFT_SET = {(byfull[a], k, byfull[b]) for a, k, b in SOFT_MANUAL}
 json.dump(EDGES, open("/tmp/f/edges.json", "w"), ensure_ascii=False)
 print("edges", len(EDGES))
 
@@ -142,7 +153,7 @@ for f in (ROOT / "家族").glob("*.md"):
 
 def soft(a, k, b):
     """不并族的边：婚姻、外亲、母系"""
-    return k in ("妻", "夫", "外孙", "姊子", "母") or (k in UP and female(b))
+    return (a, k, b) in SOFT_SET or k in ("妻", "夫", "外孙", "姊子", "母") or (k in UP and female(b))
 adj = collections.defaultdict(set)
 for a, k, b in EDGES:
     if soft(a, k, b):
@@ -212,7 +223,7 @@ def scan(i, test, heading=False):
                 if test(c):
                     return f"后汉书·{j}·{pn}｜{c.strip('“”‘’ ')}"
     return None
-EVO = {"刘秀": "后汉书·1上·2｜钦生光武", "刘庄": "后汉书·2·2｜光武第四子也", "刘縯": "后汉书·14·2｜光武之长兄也", "刘玄": "后汉书·11·2｜光武族兄也"}
+EVO = {"刘发（长沙定王）": "后汉书·1上·2｜出自景帝生长沙定王发", "刘买（舂陵侯）": "后汉书·1上·2｜发生舂陵节侯买", "刘秀": "后汉书·1上·2｜钦生光武", "刘庄": "后汉书·2·2｜光武第四子也", "刘縯": "后汉书·14·2｜光武之长兄也", "刘玄": "后汉书·11·2｜光武族兄也"}
 def evidence(i, partner=None):
     if rows[i]["nm"] in EVO:
         return EVO[rows[i]["nm"]]
