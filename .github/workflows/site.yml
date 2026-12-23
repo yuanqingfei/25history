@@ -3,7 +3,7 @@ name: 构建并发布网站
 on:
   push:
     branches: [main]
-    paths: ["人物/**", "家族/**", "scripts/**", "底本/**", ".github/workflows/site.yml"]
+    paths: ["人物/**", "家族/**", "scripts/**", "底本/**", "docs/众评.tsv", "docs/投票接口.txt", ".github/workflows/site.yml"]
   workflow_dispatch:
 
 permissions:

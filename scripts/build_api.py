@@ -55,7 +55,9 @@ def build(out, people, fams, juans, people_index, caiding, yurl, juan_title, jua
         scan = raw.split("## 全史扫描", 1)[1].split("\n## ", 1)[0].strip() if "## 全史扫描" in raw else ""
         rec = caiding.get(pid)
         dump(api / "p" / f"{pid}.json", {
-            "id": pid, "url": f"{SITE_URL}p/{pid}.html", "meta": meta,
+            "id": pid, "url": f"{SITE_URL}p/{pid}.html",
+            "meta": {k: v for k, v in meta.items() if not k.startswith("_")},
+            "众评": {"开放": bool(meta.get("_开放投票")), **({k: meta["_众评"][k] for k in ("counts", "total", "定评")} if meta.get("_众评") else {})},
             "正文": [_q(q, url) for q in parts.get("main", [])],
             "后世": [_q(q, url) for q in parts.get("后世", [])],
             "品评依据": [_q(q, url) for q in parts.get("品评依据", [])],

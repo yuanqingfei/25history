@@ -106,6 +106,7 @@ ul.plain{padding-left:1.2em}ul.plain li{margin:4px 0}
 details{margin:6px 0;font-size:14px;color:#555}summary{cursor:pointer}
 .note{font-size:14px;color:#555;background:#f3eee4;padding:8px 12px;border-radius:4px;margin:6px 0}
 .tag{display:inline-block;padding:0 8px;border-radius:10px;font-size:13px;background:#efe6d8;margin-right:4px}
+.vbars{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;max-width:520px}.vbtn{border:1px solid #ccb;cursor:pointer;font:inherit;font-size:14px}.vbtn.on{outline:2px solid #8a5a2b}.vbar{background:#f1ece4;height:10px;border-radius:5px;overflow:hidden}.vbar i{display:block;height:100%;background:#b08a5a}.vn{font-size:13px;color:#666;min-width:2em;text-align:right}
 .tag.圣人{background:#f5e6a8}.tag.君子{background:#dfeedd}.tag.小人{background:#f6e2c9}.tag.恶贼{background:#f3d0cb}.tag.未评{background:#eeeeee;color:#777}
 .para{margin:0 0 14px;padding:8px 12px;background:var(--card);border:1px solid transparent}
 .para:target{border-color:var(--accent);background:#fff8e8}
@@ -221,7 +222,9 @@ def build_people(people, fam_of, depth=1):
                 ("籍贯", E(meta.get("籍贯", "") or "")), ("生", date_cell(sz.get("生"))), ("卒", date_cell(sz.get("卒"))),
                 ("身份", E(meta.get("身份", ""))),
                 ("品评", f'<span class="tag {E(meta.get("品评", ""))}">{E(meta.get("品评", ""))}</span>'
-                        f'<span class="sub">依据：{E(meta.get("品评依据类型", ""))}</span>'),
+                        + (f'<span class="sub">众评定评（{meta["_众评"]["total"]} 票）；史评：{E(meta.get("史评", ""))}（{E(meta.get("史评依据类型", ""))}）</span>'
+                           if meta.get("品评依据类型") == "众评" else
+                           f'<span class="sub">依据：{E(meta.get("品评依据类型", ""))}' + ("" if meta.get("_开放投票") else "；史有明文，锁定不投票") + '</span>')),
                 ("家族", fams), ("首见", E(first))]
         if meta.get("类传"):
             rows.insert(8, ("类传", E(meta["类传"])))
@@ -243,6 +246,9 @@ def build_people(people, fam_of, depth=1):
             b.append(f'<div class="note">待裁定：{E(rec["说明"])}（<a href="../list/caiding.html">待裁定页</a>）</div>')
         if meta.get("推断理由"):
             b.append(f'<div class="note">推断理由：{E(meta["推断理由"])}</div>')
+        if meta.get("_开放投票"):
+            b.append(f'<h2>众评</h2><div id="vote" data-pagefind-ignore data-id="{E(pid)}" data-api="{E(VOTE_API)}"><p class=sub>载入中……</p></div>'
+                     f'<script src="{"../" * depth}vote.js" defer></script>')
         if parts.get("互见"):
             b += ["<h2>互见</h2><ul class=plain data-pagefind-ignore>"] + [
                 f'<li>{E(q["text"])} <span class="src">〔<a href="{yurl(q, depth)}">{E(cite_label(q))}</a>〕</span></li>'
@@ -852,6 +858,7 @@ def build_about():
     body = f"""<h1>说明</h1>
 <h2>原则</h2><ul class=plain><li>传记正文只用二十五史原文，由程序逐字核对底本；AI 只负责找、选、排，不负责写。</li>
 <li>品评分圣人、君子、普通、小人、恶贼五类，按修史者当时的价值观：类传归属优先，其次史臣论赞、史家叙评、书中人物评语，最后才是本项目据言行所作推断（必附理由）。“圣人”必须有史书明文（如《汉书·古今人表》列为“上上·圣人”者），不作推断。</li>
+<li>众评：品评依据为“行事推断”或“无”的人物开放读者投票（史有明文者锁定）。用 GitHub 账号登录（注册满 30 天），每人每条一票，可改投、撤票，所投公开可查。至少 20 票且一项过半即为定评，直接作为该人物的品评，原品评作为“史评”并列显示；票数每日回写到仓库 docs/众评.tsv。</li>
 <li>生卒以公元纪年；推算而不确定者加“？”，并说明依据。秦及汉初以十月为岁首。</li>
 <li>人物编号永久不变，网址可放心引用。</li></ul>
 <h2>底本</h2><p>多数史书用 TLS（Thesaurus Linguae Sericae）据中华书局点校本整理的文本；周书、宋史、明史、清史稿及若干缺卷用维基文库。均为繁体，自动转为简体工作文本。授权 CC BY-SA 4.0。详见仓库
@@ -878,6 +885,9 @@ def build_t2s():
     (OUT / "t2s.js").write_text(js, encoding="utf-8")
 
 
+VOTE_API = ""
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -899,6 +909,11 @@ def main():
     for fp, m, _ in fams:
         for x in m.get("成员") or []:
             fam_of[x["id"]].append(fp.stem)
+    import zhongping
+    zhongping.apply(people)
+    global VOTE_API
+    VOTE_API = zhongping.api_url()
+    shutil.copy(ROOT / "scripts" / "vote.js", OUT / "vote.js")
     names = roster()
     from caiding import load as load_caiding
     CAIDING.update(load_caiding())
@@ -914,7 +929,9 @@ def main():
     juans = {(p.parent.name, str(int(p.stem[:3])) + p.stem[3:]) for p in (ROOT / "原文").rglob("[0-9]*.md")}
     n_api = build_api.build(OUT, people, fams, juans, BUILT_INDEX, CAIDING, yurl, juan_title, juan_file,
                             lambda b, j: next((ps for jj, t, ps in juan_list(b) if jj == j), None))
-    print(f"数据接口：api/ 人物 {len(people)}、原文 {n_api} 卷")
+    open_ids = sorted(pid for pid, (_, m, _) in people.items() if m.get("_开放投票"))
+    (OUT / "api" / "vote_open.json").write_text(json.dumps(open_ids, ensure_ascii=False), encoding="utf-8")
+    print(f"数据接口：api/ 人物 {len(people)}、原文 {n_api} 卷；开放众评 {len(open_ids)} 人")
     print(f"网站：待裁定 {n_cd} 人；人物 {len(people)} 页，家族 {len(fams)} 页，原文 {n_yuan} 卷 → _site/")
 
 

@@ -1,0 +1,42 @@
+name: 众评回写
+
+# 每日把投票服务的票数汇总写进 docs/众评.tsv（达到门槛者即为定评），有变化则重建网站
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: vote-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 拉取票数
+        run: |
+          api=$(cat docs/投票接口.txt 2>/dev/null || true)
+          if [ -z "$api" ]; then echo "投票服务尚未部署"; exit 0; fi
+          curl -fsS "$api/export" -o /tmp/export.json
+          python scripts/zhongping.py 回写 /tmp/export.json
+      - name: 提交并重建网站
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/众评.tsv
+          if git diff --cached --quiet; then echo "票数无变化"; exit 0; fi
+          git commit -m "众评回写 $(date -u +%F)"
+          git pull --rebase
+          git push
+          gh workflow run site.yml

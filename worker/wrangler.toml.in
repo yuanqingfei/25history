@@ -1,0 +1,13 @@
+name = "25history-vote"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+SITE_ORIGINS = "https://yuanqingfei.me,https://yuanqingfei.github.io"
+OPEN_URL = "https://yuanqingfei.me/25history/api/vote_open.json"
+MIN_ACCOUNT_DAYS = "30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "25history-votes"
+database_id = "__D1_ID__"
