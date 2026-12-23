@@ -30,6 +30,9 @@ def locs(J, xs):
 def run(J, num, title, NEW=(), BUILD=(), DEFER=(), Hh=None, DAIBU=None, ALIAS=(), SKIP=(), base=1, defer_base=None):
     z = Zhi(num, title, book=BOOK, pre="HHS")
     names = []
+    clash = [it[0] for it in NEW if it[0] in z.old]
+    if clash:
+        raise SystemExit("与他卷人物重名，须加括注：" + " ".join(f"{c}（{z.old[c][0]}·{z.old[c][3][:20]}）" for c in clash))
     for i, it in enumerate(NEW, base):
         nm, t, note, main, terms, era = it[:6]
         role = it[6] if len(it) > 6 and it[6] else "臣属"
