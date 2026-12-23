@@ -33,7 +33,7 @@ class Zhi:
                 continue
             for line in f.read_text(encoding="utf-8").splitlines()[1:]:
                 r = line.split("\t")
-                if len(r) == 6 and r[0].startswith(("SJ", "HS", "HHS")):
+                if len(r) == 6 and r[0].startswith(("SJ", "HS", "HHS", "SGZ")):
                     self.old.setdefault(Path(r[5]).stem if r[5] else r[1], r)
 
     def person(self, i, name, title, note, main, terms=None, era="西汉", role="臣属",
