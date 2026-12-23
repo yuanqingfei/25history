@@ -294,6 +294,55 @@ HAN_LINKS = {   # 子 → (父, 依据)：两个家族记录之间的连接
 }
 
 
+HAN_MERGE = ("宣元六王（刘氏）", HAN_EAST)   # 汉（刘氏）世系图并入这些家族，接成两汉完整世系
+
+
+def merged_han_meta(fams):
+    """汉（刘氏）页的世系图：本家族 + 主干上缺的西汉诸帝 + 宣元六王 + 东汉（刘氏），世代按父子关系换算到同一标尺。"""
+    families = {path.stem: meta for path, meta, _ in fams}
+    allm, father = {}, {}
+    for meta in families.values():
+        for m in meta.get("成员") or []:
+            allm.setdefault(m["id"], m)
+            allm.setdefault(m["姓名"], m)
+            if m.get("父"):
+                father.setdefault(m["id"], m["父"])
+    for child, (dad, _) in HAN_LINKS.items():
+        father[allm[child]["id"]] = allm[dad]["id"]
+    out = {m["id"]: dict(m) for m in families[HAN_MAIN]["成员"]}
+    gen = {i: int(m["世代"]) for i, m in out.items() if str(m.get("世代", "")).isdigit()}
+    # 主干上不在本家族的人（元、成、哀、平诸帝及其父）
+    pending = [allm[n] for n in HAN_TRUNK if n in allm and allm[n]["id"] not in out]
+    east = {x["id"] for x in families[HAN_EAST]["成员"]}
+    groups = [(False, [m for m in pending if m["id"] not in east])]
+    groups += [(True, families[f]["成员"]) for f in HAN_MERGE]
+    for use_own, grp in groups:
+        add = {m["id"]: dict(m, 父=m.get("父") or father.get(m["id"])) for m in grp if m["id"] not in out}
+        own = {i: int(m["世代"]) for i, m in add.items() if use_own and str(m.get("世代", "")).isdigit()}
+
+        def settle():   # 由父推世代，推到不动为止
+            while True:
+                hit = [(i, gen[m["父"]] + 1) for i, m in add.items() if i not in gen and m.get("父") in gen]
+                if not hit:
+                    return
+                for i, g in hit:
+                    gen[i] = g
+        settle()
+        shift = collections.Counter(gen[i] - own[i] for i in own if i in gen)
+        if shift:   # 无父可推者按本组世代差平移（取最常见的差）
+            d = shift.most_common(1)[0][0]
+            for i in own:
+                gen.setdefault(i, own[i] + d)
+            settle()
+        for i, m in add.items():
+            if i in gen:
+                m["世代"] = gen[i]
+            out[i] = m
+    meta = dict(families[HAN_MAIN])
+    meta["成员"] = list(out.values())
+    return meta
+
+
 def family_card(name, detail):
     return (f'<div class="card"><a href="../f/{E(name)}.html">{E(name)}</a>'
             f'<br><span class="sub">{E(detail)}</span></div>')
@@ -388,6 +437,8 @@ def build_families(fams, people, names):
     person_paths = {pid: p for pid, (p, _, _) in people.items()}
     for fp, meta, parts in fams:
         name = fp.stem
+        if name == HAN_MAIN:
+            meta = merged_han_meta(fams)
         mem = meta.get("成员") or []
         blk = family_block(fp, meta, person_paths, names)
         mer = re.search(r"```mermaid\n(.*?)```", blk, re.S)[1]
@@ -397,7 +448,9 @@ def build_families(fams, people, names):
             link = f'<a href="../p/{E(m["id"])}.html">{E(m["姓名"])}</a>' if m["id"] in people else f'{E(m["姓名"])}<span class="sub">（未立传）</span>'
             rows.append(f'<tr><td>{E(str(m.get("世代", "")))}</td><td>{link}</td><td>{E(m.get("关系", ""))}</td></tr>')
         b = [f'<article data-pagefind-body><h1>{E(name)}</h1><span hidden data-pagefind-filter="类型">家族</span>',
-             f'<p class="sub">{E(meta.get("时代", ""))}</p><h2>世系图</h2>' + (
+             f'<p class="sub">{E("秦末—东汉" if name == HAN_MAIN else meta.get("时代", ""))}</p>'
+             + (f'<p>本页世系图与成员表并入{"、".join(HAN_MERGE)}，由景帝子长沙定王发一支接至光武及东汉诸帝；另有<a href="{HAN_OVERVIEW}.html">两汉刘氏宗室</a>总览。</p>' if name == HAN_MAIN else '')
+             + '<h2>世系图</h2>' + (
                  f'<p class="pzhint">成员较多，图可缩放、拖动：滚轮或双指缩放，按住拖动平移，双击放大。</p>'
                  f'<div class="pz"><div class="pzbar"><button class="zin" title="放大">＋</button><button class="zout" title="缩小">－</button>'
                  f'<button class="zfit" title="复位">复位</button><button class="zfs" title="全屏">全屏</button></div>'
