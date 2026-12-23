@@ -14,7 +14,7 @@ from corpus import ROOT
 from skipcommon import COMMON
 
 J = "94上"
-z = Zhi(94, "匈奴传")
+z = Zhi(94, "匈奴传上")
 p = lambda i: P("汉书", J, i)
 s = lambda i, x, y=None: S("汉书", J, i, x, y)
 q = lambda i, a, b: part(J, i, a, b)
