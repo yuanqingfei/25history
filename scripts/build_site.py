@@ -322,9 +322,20 @@ def merged_han_meta(fams):
     east = {x["id"] for x in families[HAN_EAST]["成员"]}
     groups = [(False, [m for m in pending if m["id"] not in east])]
     groups += [(True, families[f]["成员"]) for f in HAN_MERGE]
+    emp = {label: allm[n]["id"] for n, label in HAN_TRUNK.items() if n in allm}   # “宣帝”→刘询 等
+    byid = {m["id"]: m for meta in families.values() for m in meta.get("成员") or []}
     for use_own, grp in groups:
-        add = {m["id"]: dict(m, 父=m.get("父") or father.get(m["id"])) for m in grp if m["id"] not in out}
-        own = {i: int(m["世代"]) for i, m in add.items() if use_own and str(m.get("世代", "")).isdigit()}
+        add = {}
+        for m in grp:
+            if m["id"] in out:
+                continue
+            dad = m.get("父") or father.get(m["id"])
+            mom = byid.get(m.get("母") or "")
+            if not dad and mom:   # 只记母亲者：母为“某帝”妃嫔，则父即该帝
+                t = re.search(r"（(.帝)）$", mom["姓名"])
+                dad = emp.get(t[1]) if t else None
+            add[m["id"]] = dict(m, 父=dad)
+        own = {m["id"]: int(m["世代"]) for m in grp if use_own and str(m.get("世代", "")).isdigit()}
 
         def settle():   # 由父推世代，推到不动为止
             while True:
