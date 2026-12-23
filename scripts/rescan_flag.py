@@ -15,7 +15,7 @@ for f in sorted((ROOT / "人物").glob("*/*.md")):
     if not isinstance(sc, dict):
         continue
     sec = lambda t: body.split(f"## {t}\n", 1)[1].split("\n## ", 1)[0] if f"## {t}\n" in body else ""
-    later = lambda t: len([x for x in re.findall(r"^- \[?([^·\s\[]+)·", sec(t), re.M) if x not in ("史记", "汉书")])
+    later = lambda t: len([x for x in re.findall(r"^- \[?([^·\s\[]+)·", sec(t), re.M) if x not in ("史记", "汉书", f.parent.name)])
     hx = later("互见")
     rv = bool((sc.get("收入后世") or 0) or hx or (sc.get("排除") and sc["排除"] != "无" and sc["排除"] not in GENERIC_NOTES)) or not sc.get("命中")
     lines = head.splitlines()

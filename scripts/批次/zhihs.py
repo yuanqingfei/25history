@@ -18,9 +18,10 @@ def part(j, pn, start, end):
 
 
 class Zhi:
-    def __init__(self, num, title):
+    def __init__(self, num, title, book="汉书", pre="HS"):
         self.num = num
-        self.roster = f"汉书/_{title}人物表.tsv"
+        self.book, self.pre = book, pre
+        self.roster = f"{book}/_{title}人物表.tsv"
         self.path = ROOT / "人物" / self.roster
         self.old = {}
         self.rows = {}
@@ -32,12 +33,12 @@ class Zhi:
                 continue
             for line in f.read_text(encoding="utf-8").splitlines()[1:]:
                 r = line.split("\t")
-                if len(r) == 6 and r[0].startswith(("SJ", "HS")):
+                if len(r) == 6 and r[0].startswith(("SJ", "HS", "HHS")):
                     self.old.setdefault(Path(r[5]).stem if r[5] else r[1], r)
 
     def person(self, i, name, title, note, main, terms=None, era="西汉", role="臣属",
                hx=(), **kw):
-        pid = f"HS{self.num:03d}-{i:03d}"
+        pid = f"{self.pre}{self.num:03d}-{i:03d}"
         if name in self.old and self.old[name][0] != pid:
             raise ValueError(name)
         self.rows[name] = [pid, name, title, note, "待立传", ""]
@@ -48,7 +49,7 @@ class Zhi:
         row = self.old.get(name)
         if not row:
             assert i and where, name
-            row = [f"HS{self.num:03d}-{i:03d}", name, title, "本传在"+where, "待立传", ""]
+            row = [f"{self.pre}{self.num:03d}-{i:03d}", name, title, "本传在"+where, "待立传", ""]
         self.rows[name] = [*row[:2], title, *row[3:]]
         self.wait.append((name, loc))
 
@@ -68,7 +69,7 @@ class Zhi:
         self.path.write_text("\n".join(data)+"\n", encoding="utf-8")
         load_ids(self.roster)
         for name, meta, main, hx, era in self.new:
-            W(name, meta, main=main, huxian=hx, 时代=era, first="汉书", qh=era=="上古")
+            W(name, meta, main=main, huxian=hx, 时代=era, first=self.book, qh=era=="上古")
         mark_built(self.roster, {k: v.replace("\\", "/") for k, v in built.items()})
         for name, loc in self.wait:
             daibu(name, [loc])

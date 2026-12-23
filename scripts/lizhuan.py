@@ -221,7 +221,7 @@ def write_person(first_book, meta, main, houshi=(), pingping=(), huxian=(), scan
                     + "---\n" + "\n".join(body) + "\n", encoding="utf-8")
     # 全史扫描
     books, hits, dropped = scan(path)
-    later = lambda xs: len([h for h in xs if h.split('·')[0] not in ("史记", "汉书")])
+    later = lambda xs: len([h for h in xs if h.split('·')[0] not in ("史记", "汉书", first_book)])
     n_hit, n_hs, n_hx = len(hits) + dropped, later(houshi), later(huxian)
     if reviewed is None:   # 未明言者：收了后世或互见，或写了排除说明，即视为已复核
         reviewed = bool(n_hs or n_hx or (scan_note and scan_note != "无" and scan_note not in GENERIC_NOTES))

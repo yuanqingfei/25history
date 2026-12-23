@@ -94,8 +94,8 @@ def patch(path, d):
     # 全史扫描块
     _, head, body = s2.split("---\n", 2)
     sec = lambda t: body.split(f"## {t}\n", 1)[1].split("\n## ", 1)[0] if f"## {t}\n" in body else ""
-    later = lambda t: len([x for x in re.findall(r"^(?:- |> )\[?([^·\s\[]+)·", sec(t), re.M) if x not in ("史记", "汉书")])
-    later_hs = len([x for x in re.findall(r"〔\[([^·\]]+)·", sec("后世")) if x not in ("史记", "汉书")]) + later("后世")
+    later = lambda t: len([x for x in re.findall(r"^(?:- |> )\[?([^·\s\[]+)·", sec(t), re.M) if x not in ("史记", "汉书", path.parent.name)])
+    later_hs = len([x for x in re.findall(r"〔\[([^·\]]+)·", sec("后世")) if x not in ("史记", "汉书", path.parent.name)]) + later("后世")
     lines = head.splitlines()
     i = next((k for k, l in enumerate(lines) if l.startswith("全史扫描:")), None)
     if i is None:
