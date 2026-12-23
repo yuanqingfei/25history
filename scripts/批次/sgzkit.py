@@ -2,8 +2,8 @@
 
   正名|备注|正文|选项…
   · 正文：空＝自动（本卷含检索称谓的句子，相邻者并为一条）；“2-8,12”＝整段；“5:甲”＝含甲之句；“5:甲~乙”＝甲句至乙句；
-    “22/3:甲”＝他卷；“#标题”＝小标题；多项以分号隔开；“*”＝本卷自动所得，“22/*”＝他卷自动所得。
-  · 选项：称=本卷称谓（缺省为正名去括注）；检=检索词（逗号分隔，缺省同称谓）；代=时代；身=身份；字=；别=别称（逗号）；歧=消歧；异=异文；无名；
+    “22/3:甲”＝他卷；“#标题”＝小标题；多项以分号隔开；“*”＝本卷自动所得，“22/*”＝他卷自动所得，“**”＝全书各卷自动所得。
+  · 选项：称=本卷称谓（缺省为正名去括注）；检=检索词（逗号分隔，缺省同称谓）；代=时代；身=身份；字=；别=别称（逗号）；歧=消歧；异=异文；无名；寻=仅用于取正文的称谓；
     生=年:原文纪年:推算:定位 ；卒=年:原文纪年:推算:定位（年后加“?”表示存疑；定位写法同正文；推算可空）；排=检索排除（逗号，正则）。
   正名若已在前卷编号而“待立传”，沿用旧号在此立传。
 DEFER：“正名=本传卷”以空格分隔——本传在本书后卷者，只编号。
@@ -26,6 +26,7 @@ from fm import alias
 from skipcommon import COMMON
 
 BOOK, PRE = "三国志", "SGZ"
+WUZHONG = ("王业（散骑常侍）", "安国（于窴王）", "王章（八厨）", "王谦", "李丰（袁术将）", "王皇后（齐王芳）", "太公望", "周公", "孙云")   # 自动互见常误中者
 hxj.ERA = re.compile(r"^(?!.*(西汉|商|秦|前汉)).*(灵|献|三国|魏|蜀|吴|晋|群雄|桓帝|东汉末)")
 
 
@@ -69,11 +70,17 @@ def spec(txt, J, names):
         m = re.match(r"^(?:([^\d/]+)/)?(\w+)/(.*)$", it, re.S)
         if m:
             bk, j, it = m.group(1) or BOOK, m.group(2), m.group(3)
+        if it == "**":      # 本书各卷自动所得（零星散见者用）
+            for k in range(1, 66): out += auto(str(k), names)
+            continue
         if it == "*":
             out += auto(j, names, bk); continue
         ps = juan_paras(bk, j)
         if ":" in it:
             pn, kw = it.split(":", 1); pn = int(pn); p = ps[pn - 1]
+            if kw == "*":       # “5:*”：该段自动所得
+                got = [l for l in auto(j, names, bk) if l.startswith(f"{bk}·{j}·{pn}｜")]
+                got = got or auto(j, names, bk); assert got, (j, pn, "*", names); out += got; continue
             k1, _, k2 = kw.partition("~")
             i = p.find(k1); assert i >= 0, (j, pn, k1)
             if "~" in kw and not k2:      # “甲~”：至段末
@@ -135,7 +142,7 @@ def find_book(nm):
             return b
 
 
-def run(J, title, NEW="", DEFER="", BU="", FAM=None, era="三国魏", SKIP=(), ALIAS=(), LIFE=None):
+def run(J, title, NEW="", DEFER="", BU="", FAM=None, era="三国魏", SKIP=(), ALIAS=(), LIFE=None, HX=""):
     J = str(J); num = int(J)
     roster = f"{BOOK}/_{title}人物表.tsv"; path = ROOT / "人物" / roster
     (ROOT / "人物" / BOOK).mkdir(exist_ok=True)
@@ -175,7 +182,7 @@ def run(J, title, NEW="", DEFER="", BU="", FAM=None, era="三国魏", SKIP=(), A
         r = old.get(nm)
         if r and r[5]:
             clash.append(f"DEFER {nm} 已立传"); continue
-        rows[nm] = list(r) if r else [newid(nm), nm, re.sub(r"（.*", "", nm), f"本传在{BOOK}卷{w}", "待立传", ""]
+        rows[nm] = list(r) if r else [newid(nm), nm, re.sub(r"（.*", "", nm), (f"本传在{BOOK}卷{w}" if w[0].isdigit() else f"本传在{w}"), "待立传", ""]
     errs = ["重名须加括注：" + " ".join(clash)] if clash else []
     def tryspec(who, *a):
         try:
@@ -184,7 +191,7 @@ def run(J, title, NEW="", DEFER="", BU="", FAM=None, era="三国魏", SKIP=(), A
         except Exception as e:
             errs.append(f"{who} {type(e).__name__} {e}")
     for nm, note, sp, o, t in todo:
-        look = [t] + [x for x in (o["检"].split(",") if "检" in o else []) if x != t]
+        look = [t] + [x for k in ("检", "寻") if k in o for x in o[k].split(",") if x != t]
         tryspec(nm, sp, J, look)
         for k in "生卒":
             v = o.get(k)
@@ -192,13 +199,18 @@ def run(J, title, NEW="", DEFER="", BU="", FAM=None, era="三国魏", SKIP=(), A
                 tryspec(nm + k, v.split(":", 3)[3], J, look)
             if v and not re.match(r"\d+\?*(:|$)", v): errs.append(f"{nm} {k} {v}")
         if o.get("身", "臣属") not in {"帝王", "国王", "后妃", "宗室", "臣属", "将领", "士民", "妇女", "四夷", "方外", "其他"}: errs.append(f"{nm} 身份 {o['身']}")
-        bad = set(o) - {"称", "检", "代", "身", "字", "别", "歧", "异", "无名", "生", "卒", "排"}
+        bad = set(o) - {"称", "检", "代", "身", "字", "别", "歧", "异", "无名", "生", "卒", "排", "寻"}
         if bad: errs.append(f"{nm} 未知选项 {bad}")
     for ln in BU.strip().splitlines():
         if ln.strip():
             nm, after, sp = ln.strip().split("|", 2)
             if not find_book(nm): errs.append(f"BU 无此人 {nm}")
             tryspec("BU " + nm, sp, J, [re.sub(r"（.*", "", nm)])
+    for ln in HX.strip().splitlines():
+        if ln.strip():
+            nm, sp = ln.strip().split("|", 1)
+            if not find_book(nm): errs.append(f"HX 无此人 {nm}")
+            tryspec("HX " + nm, sp, J, [nm])
     for a in ALIAS:
         if not find_book(a[0]) and a[0] not in rows: errs.append(f"ALIAS 无此人 {a[0]}")
     allids = set(old) | set(rows)
@@ -215,7 +227,7 @@ def run(J, title, NEW="", DEFER="", BU="", FAM=None, era="三国魏", SKIP=(), A
     load_ids(roster)
     for nm, note, sp, o, t in todo:
         terms = o["检"].split(",") if "检" in o else [t]
-        look = [t] + [x for x in terms if x != t]
+        look = [t] + [x for x in terms + (o["寻"].split(",") if "寻" in o else []) if x != t]
         main = spec(sp, J, look)
         assert [l for l in main if not l.startswith("### ")], ("正文为空", nm, look)
         meta = dict(身份=o.get("身", "臣属"), 备注=note, 检索词=terms, **WEIPING)
@@ -240,11 +252,15 @@ def run(J, title, NEW="", DEFER="", BU="", FAM=None, era="三国魏", SKIP=(), A
                 head = l[4:]; continue
             bu(nm, l, after=after, head=head, book=bk)
             head, after = "", l.split("｜")[0]
+    for ln in HX.strip().splitlines():      # “文件名|定位”：已立传之传主，本卷本传诸段列入互见
+        if ln.strip():
+            nm, sp = ln.strip().split("|", 1)
+            add(nm, *spec(sp, J, [re.sub(r"（.*", "", nm)]), book=find_book(nm))
     for a in ALIAS:
         alias(*a[:2], **(a[2] if len(a) > 2 else {}))
     for nm, kw in (LIFE or {}).items():
         setlife(nm, find_book(nm), **{k: life(v, J, [nm], []) for k, v in kw.items()})
-    na = hxj.hx_juan(BOOK, J, skip=tuple(x[0] for x in todo) + tuple(SKIP) + COMMON)[0]
+    na = hxj.hx_juan(BOOK, J, skip=tuple(x[0] for x in todo) + tuple(SKIP) + COMMON + WUZHONG)[0]
     if FAM:
         for f, t in FAM.items():
             fam(f, t, J)

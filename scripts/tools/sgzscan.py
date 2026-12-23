@@ -1,6 +1,6 @@
 """三国志人物全史扫描复核（batch347 起）。
   list 前缀…   列出未复核者的候选命中：晋书全列；其余各书只列语境含三国人事字样者（余者视为同名异人、字面误中），每条附缺省去向（互/后）
-  ok 决定文件  缺省全收候选；决定文件只写例外，每行“编号 -1,3”（剔除）、“编号 互1,3”／“编号 后2”（改去向）、“编号 无”（全不收）；“前缀”行 “* SGZ001” 指明本次范围
+  ok 决定文件  缺省全收候选；决定文件只写例外，每行“编号 -1,3”（剔除）、“编号 互1,3”／“编号 后2”（改去向）、“编号 无”（全不收）／“编号 =0,2”（只收）／“编号 去魏书,北史”／“编号 留晋书,宋书”；“前缀”行 “* SGZ001” 指明本次范围
 命中缓存于 /tmp/sgzscan/。"""
 import sys, re, json
 from pathlib import Path
@@ -26,7 +26,7 @@ def cand(hits, als):
     for k, (b, j, pn, _t, x) in enumerate(hits):
         if b == "晋书" or TOK.search(x) or (len(hits) <= 4 and b not in ("明史", "清史稿", "元史", "金史", "辽史")):
             p = min([x.find(a) for a in als if a in x] or [0])
-            out.append((k, "互" if b in ("晋书", "宋书") and not ALL.search(x) else "后", b, j, pn, x[max(0, p - 26):p + 34]))
+            out.append((k, "互" if b in ("晋书", "宋书") and not ALL.search(x) else "后", b, j, pn, x[max(0, p - 14):p + 24]))
     if len(out) > 40:
         out = [c for c in out if BIG.search(hits[c[0]][4]) or (c[1] == "互" and c[2] == "晋书")][:60]
     return out
@@ -42,7 +42,9 @@ def main():
             (C / f"{i}.json").write_text(json.dumps([m["姓名"], sr._als(m), hits, [c[:2] for c in cs]], ensure_ascii=False))
             if cs:
                 print(f"#{i} {f.stem} {len(hits)}")
-                for c in cs: print(f"{c[0]}{c[1]}{c[2]}{c[3]}|{c[5]}")
+                show = cs if len(cs) <= 7 or "-a" in sys.argv else cs[:3] + [c for c in cs[3:] if c[2] != "晋书"][:4]
+                for c in show: print(f"{c[0]}{c[1]}{c[2]}{c[3]}|{c[5]}")
+                if len(show) < len(cs): print(f"…共{len(cs)}")
     else:
         ex, scope = {}, []
         for ln in Path(sys.argv[2]).read_text(encoding="utf-8").splitlines():
@@ -56,6 +58,9 @@ def main():
             nm, als, hits, cs = json.loads(q.read_text()); d = {k: v for k, v in cs}
             for r in ex.get(i, []):
                 if r == "无": d = {}
+                elif r[0] == "=": d = {k: v for k, v in d.items() if k in {int(x) for x in r[1:].split(",")}} | {int(x): "后" for x in r[1:].split(",") if int(x) not in d}
+                elif r.startswith("去"): d = {k: v for k, v in d.items() if hits[k][0] not in r[1:].split(",")}
+                elif r.startswith("留"): d = {k: v for k, v in d.items() if hits[k][0] in r[1:].split(",")}
                 elif r[0] == "-": [d.pop(int(x), None) for x in r[1:].split(",")]
                 else: d.update({int(x): r[0] for x in r[1:].split(",")})
             out = []
