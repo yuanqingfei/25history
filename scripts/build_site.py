@@ -300,7 +300,8 @@ HAN_LINKS = {   # 子 → (父, 依据)：两个家族记录之间的连接
 }
 
 
-HAN_MERGE = ("宣元六王（刘氏）", HAN_EAST)   # 汉（刘氏）世系图并入这些家族，接成两汉完整世系
+HAN_MERGE = ("楚元王（刘氏）", "齐悼惠王（刘氏）", "刘（淮南厉王）", "代孝王（刘氏）", "梁孝王（刘氏）", "孝景五宗（刘氏）", "武帝三王（刘氏）",
+             "宣元六王（刘氏）", HAN_EAST)   # 汉（刘氏）世系图并入这些家族，接成两汉完整世系
 
 
 def merged_han_meta(fams):
@@ -469,7 +470,7 @@ def build_families(fams, people, names):
              f'<p class="sub">{E("秦末—东汉" if name == HAN_MAIN else meta.get("时代", ""))}</p>'
              + (f'<p>本页世系图与成员表并入{"、".join(HAN_MERGE)}，由景帝子长沙定王发一支接至光武及东汉诸帝；另有<a href="{HAN_OVERVIEW}.html">两汉刘氏宗室</a>总览。</p>' if name == HAN_MAIN else '')
              + '<h2>世系图</h2>' + (
-                 f'<p class="pzhint">成员较多，图可缩放、拖动：滚轮或双指缩放，按住拖动平移，双击放大。</p>'
+                 f'<p class="pzhint">成员较多，图可缩放、拖动：滚轮或双指缩放，按住拖动平移，双击放大。{"人数很多，画图需等几秒到十几秒。" if len(mem) > 300 else ""}</p>'
                  f'<div class="pz"><div class="pzbar"><button class="zin" title="放大">＋</button><button class="zout" title="缩小">－</button>'
                  f'<button class="zfit" title="复位">复位</button><button class="zfs" title="全屏">全屏</button></div>'
                  f'<pre class="mermaid">{E(mer)}</pre></div>' if big else f'<pre class="mermaid">{E(mer)}</pre>'),
