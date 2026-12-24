@@ -42,6 +42,11 @@ for b, juan, lo, hi, op, new, why in rows:
         paras[lo - 1] = paras[lo - 1].replace(old, rep, 1)
     f.write_text(head + "\n\n" + "\n\n".join(paras) + "\n", encoding="utf-8")
     pf = f.with_suffix(".pages.tsv")
-    if pf.exists() and op in ("替换段", "删除段", "插入段"):
+    if pf.exists() and op == "删除段":       # 页码表同步删去这几段，其后段号前移
+        pg = [l.split("\t", 1) for l in pf.read_text(encoding="utf-8").splitlines() if "\t" in l]
+        cut = hi - lo + 1
+        pf.write_text("".join(f"{k if not k.isdigit() or int(k) < lo else int(k) - cut}\t{v}\n"
+                              for k, v in pg if not (k.isdigit() and lo <= int(k) <= hi)), encoding="utf-8")
+    elif pf.exists() and op in ("替换段", "插入段"):
         pf.unlink()            # 段数变了，中华本页码表作废
     print(f"  简体校勘 {book} 卷{juan} 第{lo}—{hi}段：{op}")

@@ -398,7 +398,8 @@ def build_han_overview(fams, people):
         descendants = children[pid]
         return f'<li>{box}' + ('<ul>' + "".join(map(node, descendants)) + '</ul>' if descendants else '') + '</li>'
 
-    cards = "".join(family_card(name, f'{len(families[name]["成员"])} 人')
+    n_of = lambda name: len((merged_han_meta(fams) if name == HAN_MAIN else families[name])["成员"])
+    cards = "".join(family_card(name, f'{n_of(name)} 人' + ("（两汉合并）" if name == HAN_MAIN else ""))
                     for name in HAN_BRANCHES if name != HAN_YAN)
     links = "".join(f'<p>{E(c.split("（")[0])}为{E(d.split("（")[0])}之子：</p>' + quote_html(loc_info(loc), 1) for c, (d, loc) in HAN_LINKS.items())
     yan_sources = "".join(quote_html(loc_info(loc), 1) for loc in (
