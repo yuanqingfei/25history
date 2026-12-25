@@ -356,6 +356,14 @@ def merged_han_meta(fams):
             if i in gen:
                 m["世代"] = gen[i]
             out[i] = m
+    for i, m in out.items():      # 各支中只写“孝景帝姬妾”“宣帝婕妤”者，合并后其夫在图中，补上夫；子女无父者从之
+        t = re.match(r"(?:孝|.*，)?(.帝)(?:姬妾|夫人|他姬|婕妤)", m.get("关系", ""))
+        h = t and emp.get(t[1])
+        if h in out and not any(r["关系"] == "夫" for r in m.get("其他关系") or []):
+            out[i] = dict(m, 其他关系=[*(m.get("其他关系") or []), {"对象": h, "关系": "夫"}])
+            for j, c in out.items():
+                if c.get("母") == i and not c.get("父"):
+                    out[j] = dict(c, 父=h)
     meta = dict(families[HAN_MAIN])
     meta["成员"] = list(out.values())
     return meta
@@ -431,6 +439,9 @@ def build_han_overview(fams, people):
     (OUT / "f" / f"{HAN_OVERVIEW_OLD}.html").write_text(f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url={HAN_OVERVIEW}.html"><a href="{HAN_OVERVIEW}.html">{HAN_OVERVIEW}</a>', encoding="utf-8")
 
 
+TREE_MIN = 50     # 成员多于此数的家族用竖排可折叠的世系树（shixishu.py），另存横排图供切换
+
+
 def build_families(fams, people, names):
     MERMAID = ('<script type="module">import m from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";import elk from "https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0/dist/mermaid-layout-elk.esm.min.mjs";m.registerLayoutLoaders(elk);m.initialize({startOnLoad:false,layout:"elk",elk:{mergeEdges:false},flowchart:{curve:"linear"}});const HL=svg=>{const ed=[...svg.querySelectorAll("path[data-edge]")];svg.querySelectorAll("g.node").forEach(g=>{const id=g.id.replace(/^.*flowchart-/,"").replace(/-[0-9]+$/,"");const mine=ed.filter(p=>{const k=p.id.replace(/^.*?L_/,"L_");const t=k.replace(/_[0-9]+$/,"");return t.startsWith("L_"+id+"_")||t.endsWith("_"+id);});const on=()=>{svg.classList.add("hlon");mine.forEach(p=>p.classList.add("hl"));g.classList.add("hln");};const off=()=>{svg.classList.remove("hlon");mine.forEach(p=>p.classList.remove("hl"));g.classList.remove("hln");};g.addEventListener("mouseenter",on);g.addEventListener("mouseleave",off);g.addEventListener("click",()=>{g.classList.contains("hln")?off():(svg.querySelectorAll(".hln").forEach(x=>x.dispatchEvent(new Event("mouseleave"))),on());});});};await m.run();document.querySelectorAll(".mermaid svg").forEach(HL);</script><style>svg.hlon path[data-edge]{opacity:.12}svg.hlon path[data-edge].hl{opacity:1;stroke-width:3px!important}svg.hlon marker{opacity:1}g.node{cursor:pointer}g.node.hln rect{stroke-width:3px!important}</style>')
     # 世系图用 ELK 布局，连线为直角折线、同父子女共用总线。成员超过 30 人的大家族：世系图可缩放、拖动（滚轮/双指缩放，拖动平移，另有按钮与全屏）
@@ -453,6 +464,7 @@ def build_families(fams, people, names):
         '.pzbar button{font:inherit;font-size:14px;min-width:32px;padding:2px 8px;border:1px solid #bbb;background:#fafafa;border-radius:4px;cursor:pointer}'
         '.pzhint{color:#888;font-size:13px}</style>')
     from infobox import family_block
+    import shixishu
     person_paths = {pid: p for pid, (p, _, _) in people.items()}
     for fp, meta, parts in fams:
         name = fp.stem
@@ -462,25 +474,35 @@ def build_families(fams, people, names):
         blk = family_block(fp, meta, person_paths, names)
         mer = re.search(r"```mermaid\n(.*?)```", blk, re.S)[1]
         big = len(mem) > 30
+        tree = len(mem) > TREE_MIN and fam_era(meta.get("时代") or "")[0] != "先秦"     # 先秦国君世系代多人少，横排图仍清楚
         rows = []
         for m in sorted(mem, key=lambda m: (not str(m.get("世代", "")).isdigit(), str(m.get("世代", "")).zfill(3))):
             link = f'<a href="../p/{E(m["id"])}.html">{E(m["姓名"])}</a>' if m["id"] in people else f'{E(m["姓名"])}<span class="sub">（未立传）</span>'
             rows.append(f'<tr><td>{E(str(m.get("世代", "")))}</td><td>{link}</td><td>{E(m.get("关系", ""))}</td></tr>')
-        b = [f'<article data-pagefind-body><h1>{E(name)}</h1><span hidden data-pagefind-filter="类型">家族</span>',
-             f'<p class="sub">{E("秦末—东汉" if name == HAN_MAIN else meta.get("时代", ""))}</p>'
-             + (f'<p>本页世系图与成员表并入{"、".join(HAN_MERGE)}，由景帝子长沙定王发一支接至光武及东汉诸帝；另有<a href="{HAN_OVERVIEW}.html">两汉刘氏宗室</a>总览。</p>' if name == HAN_MAIN else '')
-             + '<h2>世系图</h2>' + (
+        chart = (
                  f'<p class="pzhint">成员较多，图可缩放、拖动：滚轮或双指缩放，按住拖动平移，双击放大。{"人数很多，画图需等几秒到十几秒。" if len(mem) > 300 else ""}</p>'
                  f'<div class="pz"><div class="pzbar"><button class="zin" title="放大">＋</button><button class="zout" title="缩小">－</button>'
                  f'<button class="zfit" title="复位">复位</button><button class="zfs" title="全屏">全屏</button></div>'
-                 f'<pre class="mermaid">{E(mer)}</pre></div>' if big else f'<pre class="mermaid">{E(mer)}</pre>'),
+                 f'<pre class="mermaid">{E(mer)}</pre></div>' if big else f'<pre class="mermaid">{E(mer)}</pre>')
+        if tree:
+            di = {m["id"] for m in mem if m["id"] in people and people[m["id"]][1].get("身份") == "帝王"}
+            th, n = shixishu.tree_html(mem, lambda i, s: f'<a href="../p/{E(i)}.html">{E(s)}</a>' if i in people else E(s), di)
+            if n != len(mem):
+                raise SystemExit(f"世系树人数不符：{name} 成员 {len(mem)}，树中 {n}")
+            tu = f"{name}·横排图"
+            (OUT / "f" / f"{tu}.html").write_text(page(tu, f'<h1>{E(name)}</h1><p><a class=qh href="{E(name)}.html">切换到世系树</a></p><h2>横排世系图</h2>' + chart, 1, index=False, extra_head=PANZOOM), encoding="utf-8")
+            chart = f'<p class="pzhint">共 {len(mem)} 人。{shixishu.NOTE} <a class=qh href="{E(tu)}.html">切换到横排图</a></p>' + th + shixishu.JS
+        b = [f'<article data-pagefind-body><h1>{E(name)}</h1><span hidden data-pagefind-filter="类型">家族</span>',
+             f'<p class="sub">{E("秦末—东汉" if name == HAN_MAIN else meta.get("时代", ""))}</p>'
+             + (f'<p>本页世系图与成员表并入{"、".join(HAN_MERGE)}，由景帝子长沙定王发一支接至光武及东汉诸帝；另有<a href="{HAN_OVERVIEW}.html">两汉刘氏宗室</a>总览。</p>' if name == HAN_MAIN else '')
+             + '<h2>世系图</h2>' + chart,
              "<h2>成员</h2><table class=list><tr><th>世代</th><th>成员</th><th>关系</th></tr>" + "".join(rows) + "</table>"]
         if parts.get("main"):
             b += ["<h2>家族记载</h2>"] + [quote_html(q, 1) for q in parts["main"]]
         if meta.get("待补"):
             b.append(f'<div class="note">待补：{E(meta["待补"])}</div>')
         b.append("</article>")
-        (OUT / "f" / f"{name}.html").write_text(page(name, "\n".join(b), 1, extra_head=PANZOOM if big else MERMAID), encoding="utf-8")
+        (OUT / "f" / f"{name}.html").write_text(page(name, "\n".join(b), 1, extra_head=f"<style>{shixishu.CSS}</style>" if tree else PANZOOM if big else MERMAID), encoding="utf-8")
     build_han_overview(fams, people)
 
 
