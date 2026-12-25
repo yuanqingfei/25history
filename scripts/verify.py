@@ -162,10 +162,15 @@ def verify_file(path):
     body = BLOCK.sub("", body)
     if "人物" in path.parts:
         verify_person(path, meta, body, errs)
+        import build_site as _bs
+        if not _bs.period(meta.get("时代") or ""):
+            errs.append(f"{path}: 时代“{meta.get('时代')}”归不进固定的时期表（build_site.PERIODS），请改写或在 PERIOD_ALIAS 登记")
     if "家族" in path.parts:
         import build_site as _bs
         if _bs.fam_era(meta.get("时代") or "")[0] != "先秦" and path.stem not in _bs.FAM_CAT:
             errs.append(f"{path}: 秦汉以后的家族须在 docs/家族分类.tsv 登记类别（{'、'.join(_bs.FAM_CAT_ORDER)}）")
+        if path.stem in _bs.FAM_CAT and (_bs.FAM_CAT[path.stem] not in _bs.FAM_CAT_ORDER or _bs.FAM_SHIQI.get(path.stem) not in [g for g, _ in _bs.FAM_ERAS if g != "其他"]):
+            errs.append(f"{path}: docs/家族分类.tsv 的类别或时期不在固定表中（时期：{'、'.join(g for g, _ in _bs.FAM_ERAS if g != '其他')}）")
         for mem in meta.get("成员") or []:
             if mem.get("id") not in KNOWN_IDS:
                 errs.append(f"{path}: 成员 {mem.get('姓名')} 的编号 {mem.get('id')} 不在任何人物表中")

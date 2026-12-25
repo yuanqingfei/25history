@@ -608,7 +608,7 @@ def build_lists(people, fams, names):
                 for g in ("西汉", "东汉"):
                     groups[g].append(((0, -1), HAN_OVERVIEW, FAM_CAT[name], family_card(HAN_OVERVIEW, f"西汉、东汉主干世系 · {len(HAN_BRANCHES) - 1} 个家族页面")))
             continue
-        g, k = fam_era(m.get("时代") or "")
+        g, k = fam_group(name, m.get("时代") or "")
         detail = f'{m.get("时代") or ""} · {len(m.get("成员") or [])} 人'
         groups[g].append((k, name, FAM_CAT.get(name, "未分类"), family_card(name, detail)))
     tabs, panes = [], []
@@ -634,21 +634,26 @@ def build_lists(people, fams, names):
 
 
 # 人物筛选的“时期”：把人物“时代”字段（如“西汉文景时”“秦末楚汉之际—西汉初”）按起点归并到朝代级时期，便于筛选
-PERIODS = ["上古", "五帝", "夏", "商", "西周", "东周", "春秋", "战国", "秦", "秦末楚汉之际", "西汉", "新", "东汉", "三国", "西晋", "东晋",
-           "南北朝", "隋", "唐", "五代十国", "北宋", "南宋", "辽", "金", "元", "明", "清"]
-PERIOD_ALIAS = {"尧": "五帝", "舜": "五帝", "殷": "商", "秦末": "秦末楚汉之际", "秦汉之际": "秦末楚汉之际", "楚汉之际": "秦末楚汉之际",
-                "汉": "西汉", "刘宋": "南北朝", "南朝": "南北朝", "北朝": "南北朝", "北魏": "南北朝", "五代": "五代十国"}
+# 这张表是定死的：校验（verify.py）会拒绝归不进表中任何一项的“时代”写法，新写法须先在 PERIOD_ALIAS 登记，不得让它自成一项
+PERIODS = ["上古", "五帝", "夏", "商", "西周", "东周", "春秋", "战国", "秦", "秦末楚汉之际", "西汉", "新莽两汉之际", "东汉", "三国", "西晋", "东晋",
+           "十六国", "南北朝", "隋", "唐", "五代十国", "北宋", "南宋", "辽", "金", "元", "明", "清", "年代未详"]
+SHILIUGUO = ["十六国", "前赵", "后赵", "前燕", "后燕", "南燕", "北燕", "西燕", "前秦", "后秦", "西秦", "前凉", "后凉", "南凉", "北凉", "西凉", "成汉", "西蜀", "冉魏", "仇池"]
+PERIOD_ALIAS = {"尧": "五帝", "舜": "五帝", "殷": "商", "秦末": "秦末楚汉之际", "秦汉": "秦末楚汉之际", "楚汉之际": "秦末楚汉之际",
+                "汉": "西汉", "新": "新莽两汉之际", "更始": "新莽两汉之际", "两汉之际": "新莽两汉之际", "公孙述时": "新莽两汉之际",
+                "建武": "东汉", "汉魏之际": "东汉", "晋": "西晋", "晋时": "年代未详", "宋": "南北朝", "刘宋": "南北朝", "南朝": "南北朝", "北朝": "南北朝", "北魏": "南北朝",
+                "五代": "五代十国", "年代不详": "年代未详", **{k: "十六国" for k in SHILIUGUO}}
 
 
 def period(sd):
+    """“时代”字段 → PERIODS 中的一项；归不进者返回空串（校验报错）"""
     start = (sd or "").split("—")[0].strip()
-    if not start:
-        return ""
-    keys = sorted(list(PERIODS) + list(PERIOD_ALIAS), key=len, reverse=True)
-    for k in keys:
+    m = re.search(r"（([^）]*)）$", start)
+    if m and (m.group(1) in SHILIUGUO or m.group(1) == "汉"):     # 如“东晋安帝时（西凉）”：以晋纪年而人在诸国
+        return "十六国"
+    for k in sorted([*PERIODS, *PERIOD_ALIAS], key=len, reverse=True):
         if start.startswith(k):
             return PERIOD_ALIAS.get(k, k)
-    return start
+    return ""
 
 
 # 家族页分组：按家族“时代”起点所属的大时期。秦汉一段分秦、西汉、东汉三组：
@@ -665,14 +670,17 @@ FAM_ERAS = [("先秦", ("上古", "五帝", "尧", "舜", "夏", "商", "殷", "
             ("其他", ())]
 
 
-FAM_CAT_ORDER = ["皇室宗室", "外戚", "群雄与异姓王", "开国功臣", "将相臣僚", "四夷", "士民"]
+FAM_CAT_ORDER = ["皇室宗室", "十六国及割据诸国", "外戚", "群雄与异姓王", "开国功臣", "将相臣僚", "四夷", "士民"]
 FAM_CAT = {}
+FAM_SHIQI = {}     # 家族分类.tsv 第三列“时期”：秦汉以后的家族归入哪一栏，以此为准
 _fc = ROOT / "docs" / "家族分类.tsv"
 if _fc.exists():
     for _l in _fc.read_text(encoding="utf-8").splitlines():
         _c = _l.split("\t")
         if len(_c) >= 2 and not _l.startswith("#") and _c[0] != "家族":
             FAM_CAT[_c[0]] = _c[1]
+            if len(_c) >= 3 and _c[2]:
+                FAM_SHIQI[_c[0]] = _c[2]
 
 
 XING_ORDER = ["姬姓", "姜姓", "姒姓", "嬴姓", "妘姓", "妫姓", "姚姓", "姞姓"]   # 上古八大姓
@@ -686,6 +694,15 @@ def fam_xing(stem):
     if stem.startswith("芈"):
         return "芈姓"
     return "姓不详"
+
+
+def fam_group(stem, sd):
+    """家族页所归的栏与排序键：先看分类表的“时期”，先秦家族才由“时代”推出"""
+    g, k = fam_era(sd)
+    if stem in FAM_SHIQI and FAM_SHIQI[stem] != g:
+        g = FAM_SHIQI[stem]
+        k = ([n for n, _ in FAM_ERAS].index(g), 0)
+    return g, k
 
 
 def fam_era(sd):
