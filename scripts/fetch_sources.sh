@@ -79,4 +79,5 @@ for b in "${BOOKS[@]}"; do
   python3 -I scripts/jianti.py "$b"     # 转简体；繁体保留在 sources/_繁/
   python3 -I scripts/fix_ids.py "sources/_繁/$b" "sources/$b"   # IDS 换为字（见 ids_fix.tsv、ids_map.tsv）
   python3 -I scripts/apply_jiaokan_jian.py "$b"
+  python3 -I scripts/apply_louzi.py "$b"            # 补源文件漏字、乱码（见 louzi.tsv）
 done
