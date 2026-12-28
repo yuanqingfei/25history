@@ -5,12 +5,14 @@
 用法: python3 scripts/verify.py [文件或目录 ...]
 """
 import re, sys
+from functools import lru_cache
 from pathlib import Path
 import yaml
 sys.path.insert(0, str(Path(__file__).parent))
 from corpus import ROOT
 from refs import resolve, RefError, REF
 from bodyline import parse_line, format_line, citation_map, is_shared
+from infobox import _Loader
 CM = citation_map()
 
 REQUIRED = ["id", "姓名", "身份", "品评", "品评依据类型", "出现卷", "校对状态"]
@@ -145,18 +147,31 @@ def verify_person(path, meta, body, errs):
         errs.append(f"{path}: 正文没有引文")
 
 
+@lru_cache(maxsize=None)
+def _shared_tables():
+    """各文件共用的对照表，整次校验只建一次（校验不改文件，无须逐个文件重读全部人物、家族）：
+    {编号: [(家族文件, meta)]}、{编号: 人物文件}、{编号: 姓名}"""
+    from infobox import families, person_files, roster
+    by_id = {}
+    for fp, fm in families():
+        for i in dict.fromkeys(m.get("id") for m in fm.get("成员") or []):
+            by_id.setdefault(i, []).append((fp, fm))
+    return by_id, person_files(), roster()
+
+
 def verify_file(path):
     errs = []
     raw = path.read_text(encoding="utf-8")
     if not raw.startswith("---\n"):
         return [f"{path}: 缺少 YAML 头"]
     _, head, body = raw.split("---\n", 2)
-    meta = yaml.safe_load(head)
+    meta = yaml.load(head, Loader=_Loader)
     for r in refs_in(meta):
         check(r, f"{path} YAML", errs)
-    from infobox import BLOCK, info_block, family_block, insert_block
+    from infobox import BLOCK, info_block, family_block
+    fams_of, pf, names = _shared_tables()
     blk = BLOCK.search(body)
-    expect = info_block(path, meta) if "人物" in path.parts else family_block(path, meta)
+    expect = info_block(path, meta, fams_of.get(meta.get("id"), [])) if "人物" in path.parts else family_block(path, meta, pf, names)
     if not blk or blk.group(0).rstrip("\n") != expect.rstrip("\n"):
         errs.append(f"{path}: 自动生成区块（信息栏/世系图）缺失或过期，运行 scripts/reanchor.py")
     body = BLOCK.sub("", body)
