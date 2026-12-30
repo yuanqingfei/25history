@@ -1,6 +1,9 @@
 """列出某书人物在后出诸史中命中检索词、而人物文件尚未引到该段的句子（一次扫完全书人物，约半分钟）。只供逐条判断，不自动收入。
 用法: python3 scripts/tools/漏收.py 晋书 [编号或正名…]     不给人名则只列各人未引句数，多者在前
       python3 scripts/tools/漏收.py 晋书 --立传             只列后史段首即为其名者（多为后史本传，宜先看）
+      python3 scripts/tools/漏收.py 晋书 --决定 决定.txt   收入选定的句子，并写进 docs/扫描复核.tsv
+        决定文件每行：“编号 互见 0,3 后世 1”，数字为上面列出的序号；也可写段落“编号 互见 魏书·37·2-4”（整段收入）。
+        列出之后、收入之前不要改动人物文件，否则序号会变。收入后照常跑 reanchor 等四步。
 依赖: pip install pyahocorasick
 """
 import re, sys, yaml
@@ -52,8 +55,40 @@ def collect(book):
     return people
 
 
+def decide(book, path):
+    import scanreview as S
+    from corpus import juan_paras
+    P, old, rows, n = collect(book), S.load(), [], 0
+    for ln in Path(path).read_text(encoding="utf-8").splitlines():
+        c = ln.split()
+        if not c or c[0].startswith("#"):
+            continue
+        q = P[c[0]]
+        d = {"后世": [], "互见": [], "排除": old.get(c[0], {}).get("排除") or "全史命中逐条看过，其余皆同名异人、字面误中或泛泛引用"}
+        for kind, spec in zip(c[1::2], c[2::2]):
+            for x in spec.split(","):
+                if x.isdigit():
+                    d[kind].append("｜".join(q["句"][int(x)][:2]))
+                else:
+                    b, j, r = x.split("·")
+                    a, z = (r.split("-") * 2)[:2]
+                    d[kind] += [f"{b}·{j}·{k}｜{juan_paras(b, j)[k - 1]}" for k in range(int(a), int(z) + 1)]
+        S.patch(q["文件"], d)
+        S.sync_juans(q["文件"])
+        for kind in ("后世", "互见"):
+            d[kind] = list(dict.fromkeys(d[kind]))
+            rows += [f"{c[0]}\t{q['名'].split('（')[0]}\t{kind}\t{l}\t" for l in d[kind]]
+        n += 1
+    with S.TSV.open("a", encoding="utf-8") as f:
+        f.write("".join(r + "\n" for r in rows))
+    print(n, "人", len(rows), "条")
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if len(args) == 3 and args[1] == "--决定":
+        decide(args[0], args[2])
+        sys.exit()
     if not args:
         sys.exit(__doc__)
     book, rest = args[0], args[1:]
