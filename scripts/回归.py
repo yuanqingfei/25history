@@ -14,6 +14,7 @@
     非父、非母  对象之父、母不得为期望者
     分立        两个编号须各有其人，不得合并
     同族、非同族  对象须在（不得在）期望的家族文件中
+    生、卒      生年、卒年（公元栏去掉月日与“？”）须为期望者，如 83、前14
     含、不含    人物文件须引（不得引）期望的“书·卷·段｜文字”
 - 家族结构：成员不重复，父母须在本族，世代须合（史书本就错代的见 CUODAI）。
 改判旧结论时，先改上述表格，再改人物、家族文件。
@@ -205,6 +206,10 @@ def test_yongli(Q, ren, fams):
         elif k == "非同族":
             if a in {x["id"] for x in fams.get(b, [])}:
                 err("家族误并", a, "在", b, why)
+        elif k in ("生", "卒"):
+            z = re.search(rf"(?m)^  {k}:\n    公元: .*?(前?\d+)年", ren[a][1]) if a in ren else None
+            if not z or z[1] != b:
+                err("生卒回归", a, k, "期望", b, "现为", z and z[1], why)
         elif k in ("含", "不含"):
             pos, _, w = b.partition("｜")
             if a not in ren or Q.cites(a, pos, w) != (k == "含"):
