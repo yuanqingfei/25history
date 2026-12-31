@@ -21,6 +21,7 @@ from bodyline import parse_line
 from reanchor import split_section, HX_ITEM, item_loc
 from infobox import BLOCK, roster
 import opencc
+import tongming
 
 OUT = ROOT / "_site"
 BOOKS = load_books()
@@ -179,7 +180,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:30px}
 def page(title, body, depth=0, search=True, extra_head="", index=True):
     r = "../" * depth
     nav = (f'<a href="{r}index.html">搜索</a><a href="{r}list/index.html">人物</a>'
-           f'<a href="{r}list/families.html">家族</a><a href="{r}list/caiding.html">待裁定</a><a href="{r}about.html">说明</a>')
+           f'<a href="{r}list/families.html">家族</a><a href="{r}list/tongming.html">同名</a><a href="{r}list/caiding.html">待裁定</a><a href="{r}about.html">说明</a>')
     body_attr = "" if index else " data-pagefind-ignore=\"all\""
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -212,7 +213,19 @@ def date_cell(d):
 
 
 # ───────────── 人物页 ─────────────
+def tongming_groups(people):
+    def order(pid):
+        meta = people[pid][1]
+        p = period(meta.get("时代", ""))
+        y = year_of((meta.get("生卒") or {}).get("卒"))
+        if y is None:
+            y = tongming.near(p, meta.get("时代", ""))
+        return (PERIODS.index(p) if p in PERIODS else 99, y, pid)
+    return tongming.groups(people, order)
+
+
 def build_people(people, fam_of, depth=1):
+    same = {i: ids for ids in tongming_groups(people).values() for i in ids}
     for pid, (path, meta, parts) in people.items():
         sz = meta.get("生卒") or {}
         fams = "、".join(f'<a href="../f/{E(fn)}.html">{E(fn)}</a>' for fn in fam_of.get(pid, [])) or "—"
@@ -236,6 +249,7 @@ def build_people(people, fam_of, depth=1):
              f'<span hidden data-pagefind-filter="身份">{E(meta.get("身份", ""))}</span>'
              f'<span hidden data-pagefind-filter="首见">{E(first)}</span>'
              f'<span hidden data-pagefind-filter="类型">人物</span>',
+             tongming.person_note(pid, people, same[pid]) if pid in same else "",
              info, "<h2>传</h2>"] + [quote_html(q, depth) for q in parts.get("main", [])]
         if parts.get("后世"):
             b += ["<h2>后世</h2>"] + [quote_html(q, depth) for q in parts["后世"]]
@@ -564,6 +578,13 @@ def id_loc(pid):
     """SJ006-001 → ("史记", "6")"""
     m = re.match(r"([A-Z]+)(\d{3})", pid)
     return (BOOKS.get(m[1], m[1]), str(int(m[2]))) if m else ("", "")
+
+
+def juan_label(pid):
+    """SJ006-001 → “史记·6 秦始皇本纪第六”；分上下卷而编号不分者取上卷之名"""
+    b, j = id_loc(pid)
+    t = juan_title(b, j) or re.sub(r"[上中下]$", "", juan_title(b, j + "上"))
+    return f"{b}·{j} {t}".strip()
 
 
 def year_of(d):
@@ -900,7 +921,7 @@ def build_index(people, fams, n_yuan, n_roster):
     body = f"""<h1>{SITE}</h1>
 <p>为二十五史（二十四史＋《清史稿》）中出现的每一个人立一篇纪传体传记：正文全部是史书原文，逐字校验，每句可点击跳到底本原文。</p>
 <div id="search"></div><div class=grid>{cards}</div>
-<h2>浏览</h2><p><a href="list/index.html">人物（按书卷、品评、身份、时代筛选）</a> · <a href="list/families.html">家族</a> · <a href="list/caiding.html">待裁定</a></p>
+<h2>浏览</h2><p><a href="list/index.html">人物（按书卷、品评、身份、时代筛选）</a> · <a href="list/families.html">家族</a> · <a href="list/tongming.html">同名人物对照</a> · <a href="list/caiding.html">待裁定</a></p>
 <p class=sub>搜索支持简体、繁体、别称（如“亚父”）与正文词句；可按 类型（人物／原文／家族）、品评、身份 筛选。</p>
 <link href="pagefind/pagefind-ui.css" rel="stylesheet"><script src="pagefind/pagefind-ui.js"></script><script src="t2s.js"></script>
 <script>window.addEventListener('DOMContentLoaded',()=>{{new PagefindUI({{element:"#search",showSubResults:true,
@@ -989,6 +1010,8 @@ def main():
     build_families(fams, people, names)
     n_yuan = build_yuanwen(people, fams)
     build_lists(people, fams, names)
+    n_tm = tongming.build(OUT, people, tongming_groups(people), juan_label, period, page)
+    print(f"同名对照：{n_tm[0]} 组 {n_tm[1]} 人")
     n_cd = build_caiding(people)
     build_index(people, fams, n_yuan, len(names))
     build_about()
