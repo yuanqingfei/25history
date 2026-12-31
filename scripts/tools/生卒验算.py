@@ -49,6 +49,11 @@ def ads(text):
     for e, n in DATE.findall(text):
         k = num(n)
         out.append((e + n + '年', {a + k - 1 for a, m in ERA[e] if k <= m + 1}))
+    # “某年立，N年薨”：卒年＝立年＋N−1（公元无零年）
+    r = re.search('年立，(' + N + ')年薨$', text)
+    if r and len(out) == 1:
+        d = num(r[1]) - 1
+        out = [(text, {y + d + (1 if y < 0 <= y + d else 0) for y in out[0][1]})]
     return out
 
 
