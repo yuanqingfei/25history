@@ -49,6 +49,7 @@ scripts/leizhuan.tsv            类传→默认品评
 ./scripts/fetch_sources.sh                 # 获取已用到的底本（全部：fetch_sources.sh 全部）
 python3 scripts/find.py 史记+ 范增 亚父      # 检索史记及相邻的汉书
 python3 scripts/verify.py                   # 校验（提交前必须通过）
+python3 scripts/回归.py                     # 回归测试：已改正的错误不得重犯（提交前必须通过）
 python3 scripts/render.py                   # 生成可读传记到 build/
 python3 scripts/build_yuanwen.py            # 重新生成 原文/
 ```

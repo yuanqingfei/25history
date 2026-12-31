@@ -83,7 +83,7 @@ def build(out, people, fams, juans, people_index, caiding, yurl, juan_title, jua
         "license": LICENSE, "guide": GUIDE,
         "counts": {"人物": len(people), "家族": len(fams), "原文卷": n_y, "人物表（含未立传）": len(people_index["rows"])},
         "endpoints": {"人物索引": "api/people.json", "人物": "api/p/{编号}.json", "原文": "api/y/{书}/{卷三位数}.json（如 api/y/史记/006.json）",
-                      "家族": "api/f/{家族名}.json", "家族列表": [fp.stem for fp, _, _ in fams],
+                      "家族": "api/f/{家族名}.json", "已合并或改号者": "旧编号、旧家族名的 json 只有 moved_to 与 url，指明新去处", "家族列表": [fp.stem for fp, _, _ in fams],
                       "已收原文卷": sorted(f"{b}·{j}" for b, j in juans)},
     })
     (out / "llms.txt").write_text(LLMS.format(site=SITE_URL, n=len(people), nf=len(fams), ny=n_y,

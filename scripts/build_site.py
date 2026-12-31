@@ -943,6 +943,19 @@ def build_t2s():
 VOTE_API = ""
 
 
+def build_jiu():
+    """旧编号、旧家族名（docs/旧编号.tsv）的网页跳到新页，旧接口写明去处。在 build_api 之后调用。"""
+    n = 0
+    for ln in (ROOT / "docs" / "旧编号.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+        k, old, new = ln.split("\t")[:3]
+        d = "p" if k == "人物" else "f"
+        (OUT / d / f"{old}.html").write_text(f'<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url={E(new)}.html">'
+                                             f'<a href="{E(new)}.html">已移至 {E(new)}</a>', encoding="utf-8")
+        (OUT / "api" / d / f"{old}.json").write_text(json.dumps({"id" if d == "p" else "name": old, "moved_to": new, "url": f"https://yuanqingfei.github.io/25history/{d}/{new}.html"}, ensure_ascii=False), encoding="utf-8")
+        n += 1
+    return n
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -984,6 +997,7 @@ def main():
     juans = {(p.parent.name, str(int(p.stem[:3])) + p.stem[3:]) for p in (ROOT / "原文").rglob("[0-9]*.md")}
     n_api = build_api.build(OUT, people, fams, juans, BUILT_INDEX, CAIDING, yurl, juan_title, juan_file,
                             lambda b, j: next((ps for jj, t, ps in juan_list(b) if jj == j), None))
+    print(f"旧网址跳转：{build_jiu()} 个")
     open_ids = sorted(pid for pid, (_, m, _) in people.items() if m.get("_开放投票"))
     (OUT / "api" / "vote_open.json").write_text(json.dumps(open_ids, ensure_ascii=False), encoding="utf-8")
     print(f"数据接口：api/ 人物 {len(people)}、原文 {n_api} 卷；开放众评 {len(open_ids)} 人")

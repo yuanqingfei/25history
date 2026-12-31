@@ -24,6 +24,13 @@ def merge(MERGE, delete=()):
                 L[k] = "\t".join(c); ch = True
         if ch:
             f.write_text("\n".join(L) + "\n", encoding="utf-8")
+    jiu = ROOT / "docs" / "旧编号.tsv"      # 登记旧编号，网站据此跳转；原先并入 old 的一并改指 new
+    J = [ln.split("\t") for ln in jiu.read_text(encoding="utf-8").splitlines()]
+    for r in J[1:]:
+        if r[2] in MERGE:
+            r[2] = MERGE[r[2]][0]
+    J += [["人物", old, v[0], f"并入{v[1]}"] for old, v in MERGE.items() if old not in {r[1] for r in J}]
+    jiu.write_text("\n".join("\t".join(r) for r in J) + "\n", encoding="utf-8")
     for d in delete:
         p = ROOT / d
         if p.exists():

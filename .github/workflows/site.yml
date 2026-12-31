@@ -3,7 +3,7 @@ name: 构建并发布网站
 on:
   push:
     branches: [main]
-    paths: ["人物/**", "家族/**", "scripts/**", "底本/**", "docs/众评.tsv", "docs/投票接口.txt", ".github/workflows/site.yml"]
+    paths: ["人物/**", "家族/**", "scripts/**", "底本/**", "docs/众评.tsv", "docs/家族分类.tsv", "docs/旧编号.tsv", "docs/回归用例.tsv", "docs/投票接口.txt", ".github/workflows/site.yml"]
   workflow_dispatch:
 
 permissions:
@@ -32,8 +32,12 @@ jobs:
         run: ./scripts/fetch_sources.sh $(python3 scripts/needed_books.py)
       - name: 校验
         run: python3 scripts/verify.py
+      - name: 回归测试（数据）
+        run: python3 scripts/回归.py
       - name: 生成网站
         run: python3 scripts/build_site.py
+      - name: 回归测试（网页与接口）
+        run: python3 scripts/回归.py --网站
       - name: 生成搜索索引
         run: npx -y pagefind@1 --site _site
       - uses: actions/upload-pages-artifact@v3
