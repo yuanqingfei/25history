@@ -10,6 +10,9 @@
     3 1 2             本节各条的序号，依此次序
     x 4 5             移入“互见”（同事异载、只提到其名者）
     d 6               删去（与他条完全重复者）
+只需小改者可不列全文次序，改用下列写法（可与 x、d 同用），未提到的照旧：
+    > 38 前 37        把 38 移到 37 之前（“后”则移到其后；可写区间）
+    - 小标题           去掉这个小标题
 每条序号必须恰好出现一次，漏写或重写即报错，不改文件。改完照常跑 reanchor 等四步与回归。
 """
 import functools
@@ -123,6 +126,33 @@ def show(i, f):
             print(x)
 
 
+def expand(plan, L):
+    """小改写法 → 全文次序"""
+    if not any(x[0] in '>-' for x in plan):
+        return plan
+    assert all(x[0] in '>-xd' for x in plan), ('小改与全文次序不可混写', plan)
+    base, n = [], 0
+    for x in L:
+        n += bool(parse_line(x))
+        base.append(str(n) if parse_line(x) else '#' + x.lstrip('# '))
+    for x in plan:
+        c = x[1:].split()
+        if x[0] == '-':
+            base.remove('#' + x[1:].strip())
+            continue
+        if x[0] == '>':
+            ns, (w, to) = c[:-2], c[-2:]
+        else:
+            ns = c
+        ns = [str(k) for t in ns for k in range(int(t.split('-')[0]), int(t.split('-')[-1]) + 1)]
+        base = [b for b in base if b not in ns]
+        if x[0] == '>':
+            k = base.index(to) + (w == '后')
+            base[k:k] = ns
+    out = [b for k, b in enumerate(base) if b[0] != '#' or (k + 1 < len(base) and base[k + 1][0] != '#')]
+    return out + [x for x in plan if x[0] in 'xd']
+
+
 def decide(path):
     F, job, cur = files(), {}, None
     for ln in open(path, encoding='utf-8'):
@@ -137,7 +167,7 @@ def decide(path):
         Q = [x for x in L if parse_line(x)]
         assert not [x for x in L if not parse_line(x) and not x.startswith('### ')], (i, '正文有其他内容')
         use, out, mv = [], [], []
-        for ln in plan:
+        for ln in expand(plan, L):
             if ln[0] == '#':
                 out.append('### ' + ln.lstrip('# '))
                 continue
