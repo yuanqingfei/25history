@@ -21,6 +21,7 @@ from bodyline import parse_line
 from reanchor import split_section, HX_ITEM, item_loc
 from infobox import BLOCK, roster
 import opencc
+import duidu
 import guanxi
 import tongming
 import shijian
@@ -185,7 +186,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:30px}
 def page(title, body, depth=0, search=True, extra_head="", index=True):
     r = "../" * depth
     nav = (f'<a href="{r}index.html">搜索</a><a href="{r}list/index.html">人物</a>'
-           f'<a href="{r}list/families.html">家族</a><a href="{r}list/tongming.html">同名</a><a href="{r}list/guanxi.html">关系</a><a href="{r}about.html">说明</a>')
+           f'<a href="{r}list/families.html">家族</a><a href="{r}list/tongming.html">同名</a><a href="{r}list/guanxi.html">关系</a><a href="{r}list/duidu.html">对读</a><a href="{r}about.html">说明</a>')
     body_attr = "" if index else " data-pagefind-ignore=\"all\""
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -258,7 +259,7 @@ def build_people(people, fam_of, depth=1):
                         + (f'<span class="sub">众评定评（{meta["_众评"]["total"]} 票）；史评：{E(meta.get("史评", ""))}（{E(meta.get("史评依据类型", ""))}）</span>'
                            if meta.get("品评依据类型") == "众评" else
                            f'<span class="sub">依据：{E(meta.get("品评依据类型", ""))}' + ("" if meta.get("_开放投票") else "；史有明文，锁定不投票") + '</span>')),
-                ("家族", fams + f' <a class=sub href="../list/guanxi.html#{E(pid)}">查与他人的关系</a>'), ("首见", E(first))]
+                ("家族", fams + f' <a class=sub href="../list/guanxi.html#{E(pid)}">查与他人的关系</a>'), ("首见", E(first) + (f' <a class=sub href="../list/duidu.html#{E(pid)}">两书对读</a>' if len(duidu.books(parts)) > 1 else ""))]
         if meta.get("类传"):
             rows.insert(8, ("类传", E(meta["类传"])))
         info = "<table class=info>" + "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in rows) + "</table>"
@@ -871,7 +872,7 @@ def build_index(people, fams, n_yuan, n_roster):
     body = f"""<h1>{SITE}</h1>
 <p>为二十五史（二十四史＋《清史稿》）中出现的每一个人立一篇纪传体传记：正文全部是史书原文，逐字校验，每句可点击跳到底本原文。</p>
 <div id="search"></div><div class=grid>{cards}</div>
-<h2>浏览</h2><p><a href="list/index.html">人物（按书卷、品评、身份、时代筛选）</a> · <a href="list/families.html">家族</a> · <a href="list/tongming.html">同名人物对照</a> · <a href="list/guanxi.html">人物关系查询</a></p>
+<h2>浏览</h2><p><a href="list/index.html">人物（按书卷、品评、身份、时代筛选）</a> · <a href="list/families.html">家族</a> · <a href="list/tongming.html">同名人物对照</a> · <a href="list/guanxi.html">人物关系查询</a> · <a href="list/duidu.html">两书对读</a></p>
 <p class=sub>搜索支持简体、繁体、别称（如“亚父”）与正文词句；可按 类型（人物／原文／家族）、品评、身份 筛选。</p>
 <link href="pagefind/pagefind-ui.css" rel="stylesheet"><script src="pagefind/pagefind-ui.js"></script><script src="t2s.js"></script>
 <script>window.addEventListener('DOMContentLoaded',()=>{{new PagefindUI({{element:"#search",showSubResults:true,
@@ -967,6 +968,7 @@ def main():
     print(f"生平时间轴：{len(TL)} 人，{sum(TL)} 个年份")
     print(f"同名对照：{n_tm[0]} 组 {n_tm[1]} 人")
     build_index(people, fams, n_yuan, len(names))
+    duidu.build(OUT, page)
     build_about()
     build_t2s()
     import build_api
