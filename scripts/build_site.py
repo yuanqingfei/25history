@@ -22,6 +22,7 @@ from reanchor import split_section, HX_ITEM, item_loc
 from infobox import BLOCK, roster
 import opencc
 import tongming
+import shijian
 
 OUT = ROOT / "_site"
 BOOKS = load_books()
@@ -173,6 +174,14 @@ table.pl tr.gh td{background:#f3eee4;font-weight:600;font-size:15px}table.pl tr.
 #more{font-size:15px;padding:4px 16px}
 table.pl td:not(.nm){white-space:nowrap}
 @media(max-width:640px){table.pl th:nth-child(2),table.pl td:nth-child(2),table.pl th:nth-child(5),table.pl td:nth-child(5),table.pl th:nth-child(6),table.pl td:nth-child(6){display:none}}
+.tl{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 14px;margin:0 0 18px;color:var(--ink)}
+.tl summary{font-size:16px;font-weight:600;color:var(--accent)}.tl ol{list-style:none;margin:8px 0 4px;padding:0}
+.tl li{display:grid;grid-template-columns:7.5em minmax(0,1fr);overflow-wrap:anywhere;gap:14px;border-left:2px solid var(--line);margin-left:5px;padding:2px 0 10px 16px;position:relative}
+.tl li::before{content:"";position:absolute;left:-6px;top:10px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.tl-y{font-size:16px;font-weight:600;line-height:1.7}.tl-y small{display:block;font-weight:400;font-size:13px;color:var(--muted);line-height:1.5}
+.tl-e p{margin:0 0 4px;font-size:15.5px;line-height:1.7}.tl .src{white-space:normal}
+.tl li.tl-sep{display:block;color:var(--muted);font-size:14px}.tl li.tl-sep::before{background:var(--line)}.tl-sep~li::before{background:#c9bba6}
+@media(max-width:640px){.src{white-space:normal}.tl li{grid-template-columns:minmax(0,1fr);gap:0}.tl-y small{display:inline;margin-left:8px}}
 footer{color:var(--muted);font-size:13px;text-align:center;padding:30px}
 """
 
@@ -224,6 +233,9 @@ def tongming_groups(people):
     return tongming.groups(people, order)
 
 
+TL = []      # 有时间轴者的年份数
+
+
 def build_people(people, fam_of, depth=1):
     same = {i: ids for ids in tongming_groups(people).values() for i in ids}
     for pid, (path, meta, parts) in people.items():
@@ -251,6 +263,10 @@ def build_people(people, fam_of, depth=1):
              f'<span hidden data-pagefind-filter="类型">人物</span>',
              tongming.person_note(pid, people, same[pid]) if pid in same else "",
              info, "<h2>传</h2>"] + [quote_html(q, depth) for q in parts.get("main", [])]
+        ev = shijian.events(meta, parts, period)
+        if len(ev) >= 3:
+            TL.append(len(ev))
+            b.insert(b.index("<h2>传</h2>"), shijian.block(ev, lambda q: f'<span class="src">〔<a href="{yurl(q, depth)}">{E(cite_label(q))}</a>〕</span>'))
         if parts.get("后世"):
             b += ["<h2>后世</h2>"] + [quote_html(q, depth) for q in parts["后世"]]
         if parts.get("品评依据"):
@@ -936,6 +952,7 @@ def build_about():
 <li>品评分圣人、君子、普通、小人、恶贼五类，按修史者当时的价值观：类传归属优先，其次史臣论赞、史家叙评、书中人物评语，最后才是本项目据言行所作推断（必附理由）。“圣人”必须有史书明文（如《汉书·古今人表》列为“上上·圣人”者），不作推断。</li>
 <li>众评：品评依据为“行事推断”或“无”的人物开放读者投票（史有明文者锁定）。用 GitHub 账号登录（注册满 30 天），每人每条一票，可改投、撤票，所投公开可查。至少 20 票且一项过半即为定评，直接作为该人物的品评，原品评作为“史评”并列显示；票数每日回写到仓库 docs/众评.tsv。</li>
 <li>生卒以公元纪年；推算而不确定者加“？”，并说明依据。秦及汉初以十月为岁首。</li>
+<li>生平时间轴由程序从引文中取出：只收原文写明年份，或本纪、年表中可以承接上文年份的事，换算为公元年；没有年份的不收，也不推测。汉初以十月为岁首，仍按原纪年换算，岁首几个月可能差一年。</li>
 <li>人物编号永久不变，网址可放心引用。</li></ul>
 <h2>底本</h2><p>多数史书用 TLS（Thesaurus Linguae Sericae）据中华书局点校本整理的文本；周书、宋史、明史、清史稿及若干缺卷用维基文库。均为繁体，自动转为简体工作文本。授权 CC BY-SA 4.0。详见仓库
 <a href="https://github.com/yuanqingfei/25history/blob/main/docs/底本说明.md">底本说明</a> 与
@@ -1011,6 +1028,7 @@ def main():
     n_yuan = build_yuanwen(people, fams)
     build_lists(people, fams, names)
     n_tm = tongming.build(OUT, people, tongming_groups(people), juan_label, period, page)
+    print(f"生平时间轴：{len(TL)} 人，{sum(TL)} 个年份")
     print(f"同名对照：{n_tm[0]} 组 {n_tm[1]} 人")
     n_cd = build_caiding(people)
     build_index(people, fams, n_yuan, len(names))

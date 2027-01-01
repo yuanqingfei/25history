@@ -219,11 +219,30 @@ def test_yongli(Q, ren, fams):
     return len(rows)
 
 
+# 时间轴：编号 → 须有、不得有的公元年
+SHIJIAN = {"HHS047-001": ({62, 73, 78, 80, 83, 90}, {130 - 1}), "SJ006-002": ({-237, -213, -208}, {-259}), "JS065-001": ({339}, {307})}
+
+
+def test_shijian():
+    import build_site as B
+    import shijian
+    for p in sorted((ROOT / "人物").glob("*/[!_]*.md")):
+        if re.search(r"(?m)^id: (\S+)", p.read_text(encoding="utf-8")[:300])[1] not in SHIJIAN:
+            continue
+        meta, body = B.read_doc(p)
+        yes, no = SHIJIAN[meta["id"]]
+        got = {e[0] for e in shijian.events(meta, B.parse_body(body), B.period)}
+        if yes - got or no & got:
+            err("时间轴", meta["姓名"], "缺", sorted(yes - got), "误", sorted(no & got))
+    return len(SHIJIAN)
+
+
 def data():
     ren, fams = people(), load_fams()
     Q = Quotes(ren)
     print("回归：同名引文", test_tongming(Q, ren), "，互见排除", test_paichu(Q, ren), "，裁定", test_caiding(ren),
-          "，旧编号", test_jiu(ren, fams), "，家族成员", test_jiazu(fams, ren), "，手写用例", test_yongli(Q, ren, fams))
+          "，旧编号", test_jiu(ren, fams), "，家族成员", test_jiazu(fams, ren), "，手写用例", test_yongli(Q, ren, fams),
+          "，时间轴", test_shijian())
 
 
 def site():
