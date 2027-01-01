@@ -6,7 +6,7 @@
   f/<家族>.html             家族（世系图）
   y/<书>/<卷>.html          原文（每段带锚点 #pN，列出引用此段的人物）
   list/index.html           人物（按书卷、品评、身份、时代筛选；数据 list/people.json）
-  list/*.html               家族、待裁定
+  list/*.html               家族等
   about.html                说明
 
 用法: python3 scripts/build_site.py   （需要 sources/ 中有被引用到的书，见 scripts/needed_books.py）
@@ -158,11 +158,6 @@ table.list td,table.list th{border-bottom:1px solid var(--line);padding:6px 8px;
 .tw{overflow-x:auto;margin:0 0 16px}table.biao{border-collapse:collapse;font-size:14px;line-height:1.6;background:#fff}
 table.biao td{border:1px solid var(--line);padding:4px 6px;vertical-align:top;min-width:3em}
 table.biao tr:target td{background:#fff3d6}table.biao td.pn{color:#aaa;font-size:12px;min-width:2em}
-.cd{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:0 0 10px}
-.cd .why{font-size:14px;color:#555;margin:4px 0}.cd .q{font-size:14px;color:#444;border-left:2px solid var(--line);padding-left:8px;margin:4px 0}
-.cd select{font-size:14px;margin-left:8px}.cd.done{border-color:var(--accent);background:#fff8e8}
-#cdbar{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--accent);padding:8px 12px;margin-top:20px}
-#cdbar textarea{width:100%;height:5.5em;font-size:14px}
 #pf{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:10px 0 6px}
 #pf .row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0;font-size:15px}
 #pf input[type=search]{width:100%;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:4px}
@@ -190,7 +185,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:30px}
 def page(title, body, depth=0, search=True, extra_head="", index=True):
     r = "../" * depth
     nav = (f'<a href="{r}index.html">搜索</a><a href="{r}list/index.html">人物</a>'
-           f'<a href="{r}list/families.html">家族</a><a href="{r}list/tongming.html">同名</a><a href="{r}list/guanxi.html">关系</a><a href="{r}list/caiding.html">待裁定</a><a href="{r}about.html">说明</a>')
+           f'<a href="{r}list/families.html">家族</a><a href="{r}list/tongming.html">同名</a><a href="{r}list/guanxi.html">关系</a><a href="{r}about.html">说明</a>')
     body_attr = "" if index else " data-pagefind-ignore=\"all\""
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -286,7 +281,7 @@ def build_people(people, fam_of, depth=1):
             b += ["<h2>品评依据</h2>"] + [quote_html(q, depth) for q in parts["品评依据"]]
         rec = CAIDING.get(pid)
         if rec and rec["处理"] == "待裁定" and rec["品评"] == meta.get("品评"):
-            b.append(f'<div class="note">待裁定：{E(rec["说明"])}（<a href="../list/caiding.html">待裁定页</a>）</div>')
+            b.append(f'<div class="note">品评存疑：{E(rec["说明"])}</div>')
         if meta.get("推断理由"):
             b.append(f'<div class="note">推断理由：{E(meta["推断理由"])}</div>')
         if meta.get("_开放投票"):
@@ -807,80 +802,6 @@ show(location.hash.slice(1));})();</script>"""
 
 
 CAIDING = {}
-CD_SECS = [("标记", "一、史料冲突，需拍板", "下列人物的品评依据之间互相冲突（如古今人表等级与论赞评语不一），先按优先级定了一个，请确认或改判。"),
-           ("推断", "二、行事推断", "史书没有现成评语，由本项目据言行推断。推断理由与关键原文附后。"),
-           ("古今人表", "三、古今人表定为圣人／小人／恶贼", "按《汉书·古今人表》九等直接映射（上上→圣人，下中→小人，下下→恶贼等）。人表等级有时与常识或本书记载不合，可改判。")]
-
-
-def build_caiding(people):
-    from caiding import classify
-    secs = collections.defaultdict(list)
-    yisi, done = [], []
-    for pid, (path, meta, parts) in sorted(people.items()):
-        rec = CAIDING.get(pid)
-        c = classify(meta, rec)
-        if c:
-            secs[c].append((pid, path, meta, parts, rec))
-        elif rec and rec["处理"] == "确认":
-            done.append((pid, meta, rec))
-        if "？" in json.dumps(meta.get("生卒") or {}, ensure_ascii=False):
-            yisi.append((pid, meta))
-
-    def card(pid, path, meta, parts, rec):
-        why = rec["说明"] if rec and rec["处理"] == "待裁定" else meta.get("推断理由") or meta.get("类传") or ""
-        qs = [q for q in parts.get("品评依据", []) if "h" not in q][:2]
-        qh = "".join(f'<div class=q>{E(q["text"][:90])}{"……" if len(q["text"]) > 90 else ""} '
-                     f'<span class=src>〔<a href="{yurl(q, 1)}">{E(cite_label(q))}</a>〕</span></div>' for q in qs)
-        opts = "".join(f"<option>{x}</option>" for x in ["—", "维持", "圣人", "君子", "普通", "小人", "恶贼"])
-        pg = meta.get("品评", "")
-        return (f'<div class=cd data-id="{E(pid)}" data-nm="{E(meta["姓名"])}" data-pp="{E(pg)}">'
-                f'<a href="../p/{E(pid)}.html"><b>{E(meta["姓名"])}</b></a> <span class=sub>{E(pid)} · {E(meta.get("身份", ""))}</span> '
-                f'<span class="tag {E(pg)}">{E(pg)}</span><span class=sub>依据：{E(meta.get("品评依据类型", ""))}</span>'
-                f'<select aria-label="裁定">{opts}</select>'
-                f'<div class=why>{E(why)}</div>{qh}</div>')
-
-    n = sum(len(v) for v in secs.values())
-    b = [f"<h1>待裁定</h1><p>共 {n} 人的品评需要你过目。每条后面的下拉框选“维持”或改判的品评（选择保存在本浏览器中），"
-         "选好后点页面底部的<b>“提交到 GitHub”</b>，会打开一个已填好汇总的新 Issue，确认提交即可（需登录 GitHub）；"
-         "之后告诉 Claude “处理裁定”，它会读取 Issue、照改并关闭 Issue。也可以“复制”汇总文字直接发给 Claude。确认过的条目记在 <a href=\"https://github.com/yuanqingfei/25history/blob/main/docs/裁定.tsv\">docs/裁定.tsv</a>，"
-         "以后品评若有改动会重新出现在这里。</p>"]
-    for key, title, intro in CD_SECS:
-        if secs[key]:
-            b += [f"<h2>{title}（{len(secs[key])}）</h2><p class=sub>{intro}</p>"] + [card(*x) for x in secs[key]]
-    if yisi:
-        b.append(f"<h2>附：生卒存疑（{len(yisi)}）</h2><p class=sub>推算的生卒年带“？”者，供核对，不需逐条裁定。</p><div class=grid>")
-        b += [f'<div class=card><a href="../p/{E(i)}.html">{E(m["姓名"])}</a> <span class=sub>'
-              f'{E(((m["生卒"].get("生") or {}).get("公元") or "?"))}—{E(((m["生卒"].get("卒") or {}).get("公元") or "?"))}</span></div>' for i, m in yisi]
-        b.append("</div>")
-    if done:
-        b.append(f"<h2>已裁定（{len(done)}）</h2><details><summary>展开</summary><table class=list><tr><th>编号</th><th>姓名</th><th>品评</th><th>说明</th><th>日期</th></tr>")
-        b += [f'<tr><td>{E(i)}</td><td><a href="../p/{E(i)}.html">{E(m["姓名"])}</a></td><td>{E(r["品评"])}</td><td>{E(r["说明"])}</td><td>{E(r["日期"])}</td></tr>' for i, m, r in done]
-        b.append("</table></details>")
-    b.append(r"""<div id=cdbar><b>裁定汇总</b> <span class=sub id=cdn>尚未选择</span> <button id=cdgh>提交到 GitHub</button> <button id=cdcopy>复制</button> <button id=cdclear>清空</button>
-<span class=sub>改判可在汇总框中某行末尾加“—— 说明”。</span>
-<textarea id=cdout placeholder="在上面的下拉框中选择后，这里会出现汇总文字"></textarea></div>
-<script>(function(){var K="cd-sel",sel={};try{sel=JSON.parse(localStorage.getItem(K)||"{}")}catch(e){}
-function save(){try{localStorage.setItem(K,JSON.stringify(sel))}catch(e){}}
-function render(){var L=[];document.querySelectorAll(".cd").forEach(function(c){var v=sel[c.dataset.id];c.classList.toggle("done",!!v);
-c.querySelector("select").value=v||"—";if(v)L.push(c.dataset.id+" "+c.dataset.nm+"（现："+c.dataset.pp+"）："+(v=="维持"?"维持":"改为"+v));});
-document.getElementById("cdout").value=L.length?"待裁定页裁定如下：\n"+L.join("\n"):"";document.getElementById("cdn").textContent=L.length?"已选 "+L.length+" 条":"尚未选择";}
-document.querySelectorAll(".cd select").forEach(function(s){s.addEventListener("change",function(){var id=s.closest(".cd").dataset.id;
-if(s.value=="—")delete sel[id];else sel[id]=s.value;save();render();});});
-document.getElementById("cdcopy").onclick=function(){var t=document.getElementById("cdout");t.select();
-(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(function(){document.execCommand("copy")});};
-document.getElementById("cdclear").onclick=function(){sel={};save();render();};
-document.getElementById("cdgh").onclick=function(){var t=document.getElementById("cdout").value.trim();if(!t){alert("尚未选择任何条目");return}
-var n=t.split("\n").length-1,d=new Date().toISOString().slice(0,10),base="https://github.com/yuanqingfei/25history/issues/new?title="+encodeURIComponent("裁定 "+d+"（"+n+" 条）")+"&body=";
-var u=base+encodeURIComponent(t);
-if(u.length>7500){var c=t.split("\n").map(function(l){return l.replace(/^(\S+) [^（：]*（现：[^）]*）/,"$1")}).join("\n");u=base+encodeURIComponent(c)}
-if(u.length>7500){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(function(){});
-u=base+encodeURIComponent("（条目较多，汇总已复制到剪贴板，请在此粘贴）");alert("条目较多，汇总已复制到剪贴板，请在打开的 Issue 页面中粘贴。")}
-window.open(u,"_blank");};
-render();})();</script>""")
-    (OUT / "list" / "caiding.html").write_text(page("待裁定", "\n".join(b), 1, index=False), encoding="utf-8")
-    return n
-
-
 PEOPLE_JS = r"""
 (function(){
 var D,C={},F={"书":"","卷":"","时代":"","立传":new Set(["已立传"]),"品评":new Set(),"身份":new Set(),"依据":new Set()},Q="",SORT="juan",N=200;
@@ -950,7 +871,7 @@ def build_index(people, fams, n_yuan, n_roster):
     body = f"""<h1>{SITE}</h1>
 <p>为二十五史（二十四史＋《清史稿》）中出现的每一个人立一篇纪传体传记：正文全部是史书原文，逐字校验，每句可点击跳到底本原文。</p>
 <div id="search"></div><div class=grid>{cards}</div>
-<h2>浏览</h2><p><a href="list/index.html">人物（按书卷、品评、身份、时代筛选）</a> · <a href="list/families.html">家族</a> · <a href="list/tongming.html">同名人物对照</a> · <a href="list/guanxi.html">人物关系查询</a> · <a href="list/caiding.html">待裁定</a></p>
+<h2>浏览</h2><p><a href="list/index.html">人物（按书卷、品评、身份、时代筛选）</a> · <a href="list/families.html">家族</a> · <a href="list/tongming.html">同名人物对照</a> · <a href="list/guanxi.html">人物关系查询</a></p>
 <p class=sub>搜索支持简体、繁体、别称（如“亚父”）与正文词句；可按 类型（人物／原文／家族）、品评、身份 筛选。</p>
 <link href="pagefind/pagefind-ui.css" rel="stylesheet"><script src="pagefind/pagefind-ui.js"></script><script src="t2s.js"></script>
 <script>window.addEventListener('DOMContentLoaded',()=>{{new PagefindUI({{element:"#search",showSubResults:true,
@@ -1045,7 +966,6 @@ def main():
     n_tm = tongming.build(OUT, people, tongming_groups(people), juan_label, period, page)
     print(f"生平时间轴：{len(TL)} 人，{sum(TL)} 个年份")
     print(f"同名对照：{n_tm[0]} 组 {n_tm[1]} 人")
-    n_cd = build_caiding(people)
     build_index(people, fams, n_yuan, len(names))
     build_about()
     build_t2s()
@@ -1057,7 +977,7 @@ def main():
     open_ids = sorted(pid for pid, (_, m, _) in people.items() if m.get("_开放投票"))
     (OUT / "api" / "vote_open.json").write_text(json.dumps(open_ids, ensure_ascii=False), encoding="utf-8")
     print(f"数据接口：api/ 人物 {len(people)}、原文 {n_api} 卷；开放众评 {len(open_ids)} 人")
-    print(f"网站：待裁定 {n_cd} 人；人物 {len(people)} 页，家族 {len(fams)} 页，原文 {n_yuan} 卷 → _site/")
+    print(f"网站：人物 {len(people)} 页，家族 {len(fams)} 页，原文 {n_yuan} 卷 → _site/")
 
 
 if __name__ == "__main__":

@@ -59,4 +59,4 @@ description: 在 25history 仓库为二十五史的一卷（或连续几卷）�
 - `addhx.add` 按（定位符、前8字）去重，重跑不会重复。
 - 两字字号、单谥作检索词极易误中，须逐条复核。
 - 底本取自 tls-texts 的固定提交（`fetch_sources.sh` 的 TLS_PIN），不要改成跟随上游。
-- 用户的改判通过“裁定”Issue 回流，用户说“处理裁定”时运行 `scripts/caiding_issue.py`。
+- 用户直接说明如何改判，用 `scripts/caiding.py 改判` 记录；GitHub Issue 不作为裁定依据。

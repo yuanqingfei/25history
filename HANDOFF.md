@@ -184,7 +184,7 @@ pip install pyyaml opencc-python-reimplemented
 | 回归用例.tsv | 手写的回归用例（父母、分立、同族、含与不含） |
 | 家族分类.tsv | 秦汉以后家族的类别与所归时期 |
 
-**用户说“处理裁定”时**：运行 `scripts/caiding_issue.py`，处理从网站“待裁定”页提交来的 Issue。
+**用户裁定品评时**：用 `scripts/caiding.py` 记录（确认、改判、标记）。网站“待裁定”页及 Issue 处理脚本已下线（2027-01-01），不要把 GitHub Issue 当作用户裁定。
 
 **众评（读者投票）**
 - 投票服务是 Cloudflare Worker，地址在 `docs/投票接口.txt`，由 `.github/workflows/vote-worker.yml` 部署；密钥在仓库 Secrets 里，不要索取或打印。
