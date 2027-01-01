@@ -223,6 +223,15 @@ def date_cell(d):
 
 
 # ───────────── 人物页 ─────────────
+def all_names(meta):
+    """姓名、别称、字、姓＋字（诸葛孔明），供搜索与查人"""
+    n = tongming.base(meta["姓名"])
+    zi = [z for z in str(meta.get("字") or "").split("、") if z]
+    xing = n[:2] if n[:2] in FUXING and len(n) > 2 else n[:1]
+    L = [meta["姓名"], *(str(x) for x in meta.get("别称") or []), *zi, *(xing + z for z in zi if not meta.get("无名") and not n.endswith("氏"))]
+    return list(dict.fromkeys(L))
+
+
 def tongming_groups(people):
     def order(pid):
         meta = people[pid][1]
@@ -234,6 +243,8 @@ def tongming_groups(people):
     return tongming.groups(people, order)
 
 
+FUXING = set("司马 诸葛 夏侯 公孙 上官 欧阳 慕容 皇甫 长孙 宇文 令狐 东方 淳于 公羊 鲜于 闾丘 太史 申屠 公冶 乞伏 秃发 沮渠 赫连 段干 东郭 南宫 胡母 胡毋 侯史 呼延 申徒 毋丘 毌丘 夏后 乐正 王孙 漆雕 公西 主父 壶丘 北宫 左丘 "
+              "钟离 叔孙 仲孙 季孙 孟孙 羊舌 梁丘 虞丘 公沙 公乘 綦毋 澹台 颛孙 巫马".split())
 TL = []      # 有时间轴者的年份数
 
 
@@ -243,8 +254,9 @@ def build_people(people, fam_of, depth=1):
         sz = meta.get("生卒") or {}
         fams = "、".join(f'<a href="../f/{E(fn)}.html">{E(fn)}</a>' for fn in fam_of.get(pid, [])) or "—"
         alias = meta.get("别称") or []
+        names = all_names(meta)
         first = path.parent.name
-        rows = [("编号", E(pid)), ("别称", E("、".join(alias)) or "—"), ("时代", E(meta.get("时代", ""))),
+        rows = [("编号", E(pid)), *([("字", E(meta["字"]))] if meta.get("字") else []), ("别称", E("、".join(alias)) or "—"), ("时代", E(meta.get("时代", ""))),
                 ("籍贯", E(meta.get("籍贯", "") or "")), ("生", date_cell(sz.get("生"))), ("卒", date_cell(sz.get("卒"))),
                 ("身份", E(meta.get("身份", ""))),
                 ("品评", f'<span class="tag {E(meta.get("品评", ""))}">{E(meta.get("品评", ""))}</span>'
@@ -256,8 +268,8 @@ def build_people(people, fam_of, depth=1):
             rows.insert(8, ("类传", E(meta["类传"])))
         info = "<table class=info>" + "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in rows) + "</table>"
         b = [f'<h1 data-pagefind-meta="title">{E(meta["姓名"])}</h1>',
-             f'<p hidden data-pagefind-weight="10">{E(" ".join([meta["姓名"], *alias]))} '
-             f'{E(S2T.convert(" ".join([meta["姓名"], *alias])))}</p>',
+             f'<p hidden data-pagefind-weight="10">{E(" ".join(names))} '
+             f'{E(S2T.convert(" ".join(names)))}</p>',
              f'<span hidden data-pagefind-filter="品评">{E(meta.get("品评", ""))}</span>'
              f'<span hidden data-pagefind-filter="身份">{E(meta.get("身份", ""))}</span>'
              f'<span hidden data-pagefind-filter="首见">{E(first)}</span>'
@@ -618,7 +630,7 @@ def build_lists(people, fams, names):
     for pid, (path, meta, _) in people.items():
         sz = meta.get("生卒") or {}
         book, juan = id_loc(pid)
-        rows.append([pid, meta["姓名"], "、".join(meta.get("别称") or []), meta.get("时代", ""), meta.get("身份", ""), meta.get("品评", ""),
+        rows.append([pid, meta["姓名"], "、".join(all_names(meta)[1:]), meta.get("时代", ""), meta.get("身份", ""), meta.get("品评", ""),
                      meta.get("品评依据类型", ""), book, juan, (sz.get("生") or {}).get("公元", "") if sz.get("生") else "",
                      (sz.get("卒") or {}).get("公元", "") if sz.get("卒") else "", year_of(sz.get("卒")) if sz.get("卒") else None, 1, "",
                      period(meta.get("时代", ""))])
@@ -1028,7 +1040,7 @@ def main():
     build_families(fams, people, names)
     n_yuan = build_yuanwen(people, fams)
     build_lists(people, fams, names)
-    n_gx = guanxi.build(OUT, people, fams, page, {i: tongming.brief(*people[i][:2]) for ids in tongming_groups(people).values() for i in ids})
+    n_gx = guanxi.build(OUT, people, fams, page, same={i: tongming.brief(*people[i][:2]) for ids in tongming_groups(people).values() for i in ids})
     print(f"关系查询：{n_gx[1]} 人 {n_gx[0]} 条亲属记录")
     n_tm = tongming.build(OUT, people, tongming_groups(people), juan_label, period, page)
     print(f"生平时间轴：{len(TL)} 人，{sum(TL)} 个年份")

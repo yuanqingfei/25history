@@ -8,6 +8,7 @@ import collections
 import json
 import re
 
+from corpus import ROOT
 from refs import resolve
 
 CN = {c: i for i, c in enumerate("零一二三四五六七八九")}
@@ -33,6 +34,19 @@ def steps(r):
         n = (CN.get(m[1], 1) * 10 + CN.get(m[3], 0)) if m[2] else CN[m[1] or m[3]]
         return "f" * n
     return "X"
+
+
+def hao():
+    """docs/帝号.tsv → {编号: [[称呼, [[书, 起, 止]…]]…]}；“太祖”“武帝”数人共有，须按书卷认人；范围为 * 者不限"""
+    out = collections.defaultdict(list)
+    for x in (ROOT / "docs" / "帝号.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+        i, _, k, r = x.split("\t")
+        L = []
+        for part in r.split(";") if r != "*" else []:
+            b, js = part.split("·")
+            L += [[b, int(j.split("-")[0]), int(j.split("-")[-1])] for j in js.split(",")]
+        out[i].append([k, L])
+    return out
 
 
 def source(y):
@@ -67,7 +81,7 @@ def build(out, people, fams, page, same):
         for x in m.get("成员") or []:
             if x["id"] in people:
                 fam[fp.stem].append(x["id"])
-    (out / "list" / "guanxi.json").write_text(json.dumps({"edges": E, "fams": fam, "same": {i: [people[i][0].stem, t] for i, t in same.items()}}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (out / "list" / "guanxi.json").write_text(json.dumps({"edges": E, "fams": fam, "hao": hao(), "same": {i: [people[i][0].stem, t] for i, t in same.items()}}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     body = f"""<h1>人物关系查询</h1>
 <p>选两个人，看他们是什么亲属，又同在哪些记载里出现。只选一人，则列出他有记载的亲属。</p>
 <div class=gx><div class=pick><label for=a>甲</label><input id=a type=search autocomplete=off placeholder="姓名，如：诸葛亮"><div class=sug id=sa></div></div>
@@ -139,6 +153,7 @@ function kin(a,b){
   if(p.length==1)big=say(p[0]);
   else{var t=far&&/[wKABX]/.test(s)?"":term(s);
     big=t&&t!="姻亲"&&t!="同族"&&t!="亲属"?lk(b)+" 是 "+lk(a)+" 的"+t:(/w/.test(s)||far?"辗转的姻亲":t||"有亲属关系")+"，中间隔着 "+(p.length-1)+" 人";
+    if(p.length>9&&/w/.test(s))big="没有较近的亲属关系，只能辗转经过 "+(p.length-1)+" 人连上";
     if(q)big+="（其中有推定的一环）";
     if(/^[fmp]+[FMP]+$/.test(p.map(function(e){return e.s}).join(""))){var x=a,i=0;while(/^[fmp]+$/.test(p[i].s)){x=p[i].to;i++}big+="，同出于 "+lk(x)}}
   return h+'<div class=ans><p class=big>'+big+"</p>"+(p.length>1?"<ol>"+p.map(function(e){return "<li>"+say(e)+(e.y?"<small>"+cite(e.y)+"</small>":"")+"</li>"}).join("")+"</ol>":p[0].y?"<p class=sub>"+cite(p[0].y)+"</p>":"")+fl+"</div>"}
@@ -146,7 +161,13 @@ function one(a){var seen={},r=(ADJ[a]||[]).filter(function(e){var k=e.x+e.o+e.r;
   return "<h2>"+lk(a)+" 有记载的亲属</h2>"+(r.length?'<div class=ans><ol>'+r.map(function(e){return "<li>"+say(e)+' <a class=sub href="#'+a+","+e.to+'">看二人同见的记载</a></li>'}).join("")+"</ol></div>":"<p class=sub>本站家族资料中没有录到。请再选一人，可看二人同见的记载。</p>")}
 var AC={}; // 别称的人数：数人共有的（大将军、景帝）不用来认人
 function keys(i){var n=base(P[i].n);return [n].concat(P[i].al.filter(function(x){return x!=n&&AC[x]==1&&!/(将军|司马|丞相|太守|尚书|刺史|司徒|司空|太尉|太傅|太保|太师|令|尉|太后|皇后|太子|单于|夫人|公主)$/.test(x)})).filter(function(x){return x.length>1})}
-function has(t,ks){return ks.some(function(k){return t.indexOf(k)>=0})}
+var HAO={};
+function keysAt(i,ks,cite){ // 帝号按出处所在书卷认人
+  var c=cite.split("·"),j=parseInt(c[1],10);
+  return ks.concat((HAO[i]||[]).filter(function(h){return !h[1].length||h[1].some(function(r){return r[0]==c[0]&&j>=r[1]&&j<=r[2]})}).map(function(h){return h[0]}))}
+// “汉武帝”不是晋书的武帝：称呼之前另有朝代字样者不算
+function at(t,k,p){p=t.indexOf(k,p||0);while(p>=0&&/^.{0,2}帝$|^[文宣景]王$/.test(k)&&p&&"汉魏晋吴宋光燕齐秦周".indexOf(t[p-1])>=0)p=t.indexOf(k,p+1);return p}
+function has(t,ks){return ks.some(function(k){return at(t,k)>=0})}
 function cut(t,ka,kb){ // 取提到二人的句子
   if(t.length<=170)return t;var S=t.match(/[^。！？｜]*[。！？｜]+[”’]*|[^。！？｜]+$/g)||[t],w=S.map(function(x){return (has(x,ka)?1:0)+(has(x,kb)?1:0)}),m=Math.max.apply(null,w),i=m?w.indexOf(m):0,j=i,n=S[i].length;
   while(n<150&&(j+1<S.length||i>0)){if(j+1<S.length){j++;n+=S[j].length}else{i--;n+=S[i].length}}
@@ -159,13 +180,13 @@ function common(a,b,A,B){
   if(p&&p.length<=6)[[a,ka],[b,kb]].forEach(function(x){var n=base(P[x[0]].n);if(n.length==3)x[1].push(n.slice(1))}); // 亲属之间，史文常只称名
   function qs(R){return (R["正文"]||[]).concat(R["互见"]||[]).filter(function(q){return q.text})}
   var qa=qs(A),qb=qs(B),M={};qb.forEach(function(q){(M[q.cite]=M[q.cite]||[]).push(q.text)});
-  function add(q,t){var k=q.cite;if(seen[k]&&seen[k].some(function(x){return x.indexOf(t)>=0||t.indexOf(x)>=0}))return;(seen[k]=seen[k]||[]).push(t);out.push({c:q.cite,u:q.url,t:t})}
+  function add(q,t){var k=q.cite;if(seen[k]&&seen[k].some(function(x){return x.indexOf(t)>=0||t.indexOf(x)>=0}))return;(seen[k]=seen[k]||[]).push(t);out.push({c:q.cite,u:q.url,t:t,a:keysAt(a,ka,k),b:keysAt(b,kb,k)})}
   qa.forEach(function(q){var hit=0;(M[q.cite]||[]).forEach(function(t){var s=q.text.indexOf(t)>=0?t:t.indexOf(q.text)>=0?q.text:"";if(s&&!hit){hit=1;add(q,s)}});
-    if(!hit&&has(q.text,kb))add(q,q.text)});
-  qb.forEach(function(q){if(has(q.text,ka))add(q,q.text)});
+    if(!hit&&has(q.text,keysAt(b,kb,q.cite)))add(q,q.text)});
+  qb.forEach(function(q){if(has(q.text,keysAt(a,ka,q.cite)))add(q,q.text)});
   if(!out.length)return "<h2>同见的记载</h2><p class=sub>二人的传与互见中，没有查到同时写到他们的段落。史书在本传里常只称名或字，这类记载可能查不到，请再看二人的传。</p>";
   var N=20;window.gxAll=function(){N=1e9;draw()};
-  function draw(){$("ev").innerHTML=out.slice(0,N).map(function(o){return '<div class=ev>'+hl(cut((o.t.split("｜").filter(function(x){return x.length>3}).join("　")||o.t),ka,kb),ka.concat(kb))+' <span class=src>〔<a href="'+esc(o.u.replace(/^https?:\/\/[^/]+\/25history\//,"../"))+'">'+esc(o.c)+"</a>〕</span></div>"}).join("")+(out.length>N?'<p><button onclick="gxAll()">显示全部 '+out.length+" 条</button></p>":"")}
+  function draw(){$("ev").innerHTML=out.slice(0,N).map(function(o){return '<div class=ev>'+hl(cut((o.t.split("｜").filter(function(x){return x.length>3}).join("　")||o.t),o.a,o.b),o.a.concat(o.b))+' <span class=src>〔<a href="'+esc(o.u.replace(/^https?:\/\/[^/]+\/25history\//,"../"))+'">'+esc(o.c)+"</a>〕</span></div>"}).join("")+(out.length>N?'<p><button onclick="gxAll()">显示全部 '+out.length+" 条</button></p>":"")}
   setTimeout(draw,0);
   return "<h2>同见的记载 <small class=sub>"+out.length+" 条</small></h2><p class=sub>先列正文，后列互见。长段只摘提到二人的几句。只称名、称字的地方可能漏收。</p><div id=ev></div>"}
 function show(){
@@ -196,7 +217,7 @@ Promise.all(["people.json","guanxi.json"].map(function(u){return fetch(u).then(f
   var c={};r[0].cols.forEach(function(x,i){c[x]=i});
   r[1].edges.forEach(function(e){var s=e[3],k=cost(s,e[4]),o={x:e[0],o:e[1],r:e[2],q:e[4],y:e[5],c:k};
     (ADJ[e[0]]=ADJ[e[0]]||[]).push(Object.assign({from:e[0],to:e[1],s:s.replace(/d/g,"P")},o));(ADJ[e[1]]=ADJ[e[1]]||[]).push(Object.assign({from:e[1],to:e[0],s:inv(s)},o))});
-  FAM=r[1].fams;
+  FAM=r[1].fams;HAO=r[1].hao;
   r[0].rows.forEach(function(x){if(!x[c["立传"]])return;var z=r[1].same[x[c.id]]||[],p={i:x[c.id],n:z[0]||x[c["名"]],al:String(x[c["别称"]]||"").split(/[、，,\s]+/).filter(Boolean),sd:x[c["时代"]]||"",bz:z[1]||x[c["备注"]]||"",w:(ADJ[x[c.id]]||[]).length};p.al.concat([base(p.n)]).forEach(function(k){AC[k]=(AC[k]||0)+1});P[p.i]=p;L.push(p)});
   hash()}).catch(function(){$("out").innerHTML="<p class=sub>资料没有载入，请刷新再试。</p>"})
 })();"""

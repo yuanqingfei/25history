@@ -285,7 +285,7 @@ def events(meta, parts, period):
     """→ [(公元年, 纪年, [(片段, 引文)…], 是否身后)]，按年先后"""
     lo, d, hi = bounds(meta, period)
     nm = re.sub(r"（.*", "", meta["姓名"])
-    keys = {nm} | {x for x in meta.get("别称") or [] if len(x) > 1}
+    keys = {nm} | {x for x in [*(meta.get("别称") or []), *str(meta.get("字") or "").split("、")] if len(x) > 1}
     rows = {}
     for sec in ("main", "互见"):
         for q in parts.get(sec, []):
