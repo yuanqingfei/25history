@@ -275,6 +275,11 @@ def site():
     idx = json.loads((out / "api" / "index.json").read_text(encoding="utf-8"))["counts"]
     if (idx["人物"], idx["家族"]) != (len(ren), len(fams)):
         err("接口计数不符", idx, len(ren), len(fams))
+    js = (out / "t2s.js").read_text(encoding="utf-8")       # 繁简表须按字（不是按 UTF-16 码位）成对，曾因此错位，“诸葛亮”搜不到
+    T = re.search(r'T2S="([^"]*)"', js)[1]
+    T = dict(zip(T[::2], T[1::2]))
+    if "Array.from(T2S)" not in js or T.get("諸") != "诸" or T.get("龍") != "龙" or {"诸", "葛", "司", "马", "达"} & set(T):
+        err("繁简表错位")
     n, bad = 0, collections.Counter()
     for p in have:
         if not p.endswith(".html"):

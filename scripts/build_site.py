@@ -986,7 +986,7 @@ def build_t2s():
         if s != ch and len(s) == 1:
             m[ch] = s
     js = "var T2S=" + json.dumps("".join(k + v for k, v in m.items()), ensure_ascii=False) + ";" \
-         "var T2SM=(function(){var o={};for(var i=0;i<T2S.length;i+=2)o[T2S[i]]=T2S[i+1];return o})();" \
+         "var T2SM=(function(){var o={},A=Array.from(T2S);for(var i=0;i<A.length;i+=2)o[A[i]]=A[i+1];return o})();" \
          "function t2s(t){return Array.from(t).map(function(c){return T2SM[c]||c}).join('')}"
     (OUT / "t2s.js").write_text(js, encoding="utf-8")
 
