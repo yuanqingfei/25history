@@ -237,12 +237,22 @@ def test_shijian():
     return len(SHIJIAN)
 
 
+def test_guanxi(fams, ren):
+    """亲属称谓须能换成步子；换不成的（X）应极少"""
+    import guanxi
+    E = guanxi.edges([(None, {"成员": L}, None) for L in fams.values()], ren)
+    bad = sorted({e[2] for e in E if e[3] == "X"})
+    if len(bad) > 10:
+        err("关系查询", "未识别的亲属称谓", bad)
+    return len(E)
+
+
 def data():
     ren, fams = people(), load_fams()
     Q = Quotes(ren)
     print("回归：同名引文", test_tongming(Q, ren), "，互见排除", test_paichu(Q, ren), "，裁定", test_caiding(ren),
           "，旧编号", test_jiu(ren, fams), "，家族成员", test_jiazu(fams, ren), "，手写用例", test_yongli(Q, ren, fams),
-          "，时间轴", test_shijian())
+          "，时间轴", test_shijian(), "，亲属记录", test_guanxi(fams, ren))
 
 
 def site():
