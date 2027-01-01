@@ -52,7 +52,7 @@ python3 scripts/tools/漏收.py 晋书 --立传           # 后史段首即为�
 - 正文只用史书原文，每条引文附定位符“书·卷·段”，可逐字核对。
 - 按时间编排，加生卒、身份、品评、家族世系、互见。
 
-网站：https://yuanqingfei.github.io/25history/ ，由 GitHub Actions 从 main 自动构建。
+网站：https://yuanqingfei.me/25history/ ，由 GitHub Actions 从 main 自动构建。
 
 另有两样对外的东西：
 - 数据接口：`_site/api/`，说明见 README“数据接口”节。
@@ -72,7 +72,7 @@ python3 scripts/tools/漏收.py 晋书 --立传           # 后史段首即为�
 - **补正文**：汉书独有、史记没有的重要材料，补入该人正文（补正文机制），不只放在互见里。
 - **家族**：同族在两代以上、3 人以上，就建家族文件；史文明言世次、能连起来的家族都合并成一个，中间缺代用虚线；只称“某之后”而世次不明的不并。
 - **身份**：“帝王”只用于天子，诸侯王、诸侯国君为“国王”。昌邑王刘贺仍记为“宗室”，周文王、古公亶父仍记为“宗室”，这两处用户已定，不改。
-- **网站**：保持在 github.io，不迁到用户自己的域名。
+- **网站**：使用用户自己的域名 yuanqingfei.me（仍由 GitHub Pages 托管，github.io 旧网址自动跳转）。
 - **许可**：代码（`scripts/`、`.github/workflows/`）用 MIT；其余内容用 CC BY-SA 4.0。
 - **已放弃的做法**：MCP 服务器已删除，数据接口只保留静态 API 和 llms.txt。
 - **远期规划**（编写规范末尾）：人物与事件视频，家谱与个人“传”。不做，也不为此改数据结构。
@@ -163,7 +163,7 @@ pip install pyyaml opencc-python-reimplemented
 1. 改人物、家族文件，或登记表；改了人物表，先跑 `sync_roster.py`。
 2. 依次运行 `python3 scripts/reanchor.py`、`python3 scripts/build_yuanwen.py`、`python3 scripts/index.py`、`python3 scripts/verify.py`，必须错误 0；再运行 `python3 scripts/回归.py`，须“通过”。回归报错多半是旧错复现，先核原文，确要改判的先改相应表格。`build_yuanwen.py` 会先清空生成目录中的各书，再按参数生成，日常全量重建不要只传一本。核对 `git diff --stat`、`git diff --check` 和正文差异。
 3. 提交后再查远端。众评每日可能自动提交，若远端有更新，先检查并整合（如 `git pull --rebase origin main`），复验后执行 `git push origin main`。不要强推。
-4. 以本次完整提交号查发布，避免看成其他人的运行。可用 `gh run list -w site.yml --commit <完整提交号>`，或查 `https://api.github.com/repos/yuanqingfei/25history/actions/workflows/site.yml/runs?head_sha=<完整提交号>`。确认 build、deploy 均成功后，抽查 `https://yuanqingfei.github.io/25history/p/<编号>.html`。只改 HANDOFF.md 不触发网站构建，核对远端提交即可。
+4. 以本次完整提交号查发布，避免看成其他人的运行。可用 `gh run list -w site.yml --commit <完整提交号>`，或查 `https://api.github.com/repos/yuanqingfei/25history/actions/workflows/site.yml/runs?head_sha=<完整提交号>`。确认 build、deploy 均成功后，抽查 `https://yuanqingfei.me/25history/p/<编号>.html`。只改 HANDOFF.md 不触发网站构建，核对远端提交即可。
 
 **逐卷立传的流程**：见 SKILL.md。只在用户决定续做时用；新导入一部底本，先跑 `scripts/tools/louzi.py` 补漏字。各书做法可参照 `scripts/批次/`：史记、汉书为 batch 脚本，后汉书用 `hhskit.py`，三国志用 `sgzkit.py`。晋书 js092—js100 等脚本依赖已撤的工作区，不能原样重跑。
 

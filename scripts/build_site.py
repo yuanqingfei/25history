@@ -923,7 +923,7 @@ def build_jiu():
         d = "p" if k == "人物" else "f"
         (OUT / d / f"{old}.html").write_text(f'<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url={E(new)}.html">'
                                              f'<a href="{E(new)}.html">已移至 {E(new)}</a>', encoding="utf-8")
-        (OUT / "api" / d / f"{old}.json").write_text(json.dumps({"id" if d == "p" else "name": old, "moved_to": new, "url": f"https://yuanqingfei.github.io/25history/{d}/{new}.html"}, ensure_ascii=False), encoding="utf-8")
+        (OUT / "api" / d / f"{old}.json").write_text(json.dumps({"id" if d == "p" else "name": old, "moved_to": new, "url": f"https://yuanqingfei.me/25history/{d}/{new}.html"}, ensure_ascii=False), encoding="utf-8")
         n += 1
     return n
 

@@ -2,7 +2,7 @@
 
 为二十五史（二十四史 + 《清史稿》）中出现的**每一个人**单独立一篇纪传体传记。哪怕此人只出现一句话，也为他立传。
 
-**在线查询：https://yuanqingfei.github.io/25history/**（每次推送后由 GitHub Actions 自动构建）
+**在线查询：https://yuanqingfei.me/25history/**（每次推送后由 GitHub Actions 自动构建）
 
 全部内容用简体中文（底本用繁体精校本，自动转简，繁体原本保留备查）。
 
@@ -75,13 +75,13 @@ python3 scripts/build_yuanwen.py            # 重新生成 原文/
 
 | 接口 | 内容 |
 |---|---|
-| [`api/index.json`](https://yuanqingfei.github.io/25history/api/index.json) | 说明、字段含义、计数、各接口地址、家族列表、已收原文卷 |
+| [`api/index.json`](https://yuanqingfei.me/25history/api/index.json) | 说明、字段含义、计数、各接口地址、家族列表、已收原文卷 |
 | `api/people.json` | 人物索引（列名见 `cols`），按名、别称查编号 |
 | `api/p/{编号}.json` | 人物：元数据、正文（原文引文附定位符）、后世、互见、家族 |
 | `api/y/{书}/{卷三位数}.json` | 原文分段，段号与定位符一致（如 `api/y/史记/006.json`） |
 | `api/f/{家族名}.json` | 家族：成员、世代、关系 |
 
-另有 [`llms.txt`](https://yuanqingfei.github.io/25history/llms.txt)：写给 AI 的简要用法说明（怎样找人、取原文、读定位符、注明出处）。
+另有 [`llms.txt`](https://yuanqingfei.me/25history/llms.txt)：写给 AI 的简要用法说明（怎样找人、取原文、读定位符、注明出处）。
 
 授权：数据 CC BY-SA 4.0，代码 MIT，详见下节“许可”。
 
