@@ -22,6 +22,7 @@ from reanchor import split_section, HX_ITEM, item_loc
 from infobox import BLOCK, roster
 import opencc
 import duidu
+import gujin
 import guanxi
 import tongming
 import shijian
@@ -200,10 +201,23 @@ def page(title, body, depth=0, search=True, extra_head="", index=True):
 <a href="https://github.com/yuanqingfei/25history">GitHub 仓库</a></footer></body></html>"""
 
 
+def gujin_grade(q, _t={}):
+    """《汉书·古今人表》只引人名时，按所在栏标出等第（本站注，不是原文）"""
+    if q["book"] != "汉书" or q["juan"].lstrip("0") != "20" or "｜" in q["text"]:
+        return ""
+    if not _t:
+        for cell, grade, pn in gujin.table():
+            _t.setdefault(pn, []).append((cell, grade))
+    cells = _t.get(q["lo"], [])
+    name = q["text"].strip("。 ")
+    hit = [g for c, g in cells if c == name] or [g for c, g in cells if name and name in c]
+    return f' <span class="sub">本站注：列于《古今人表》{hit[0]}</span>' if len(set(hit)) == 1 else ""
+
+
 def quote_html(q, depth):
     if "h" in q:
         return f'<h3>{E(q["h"])}</h3>'
-    return (f'<blockquote>{E(q["text"])} <span class="src">〔<a href="{yurl(q, depth)}">'
+    return (f'<blockquote>{E(q["text"])}{gujin_grade(q)} <span class="src">〔<a href="{yurl(q, depth)}">'
             f'{E(cite_label(q))} {E(juan_title(q["book"], q["juan"]))}</a>〕</span></blockquote>')
 
 
