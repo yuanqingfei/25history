@@ -1,5 +1,5 @@
 """全史扫描：为一个人物检索其首见书之后的全部史书（已在“已查”中的书除外），按句列出命中。
-- 检索词：姓名 + 别称（YAML 中“检索词”字段可覆盖；“检索排除”为正则列表，命中处前后文匹配即剔除）。
+- 检索词：姓名 + 别称（YAML 中“检索词”字段替换别称，本名总要搜；“检索排除”为正则列表，命中处前后文匹配即剔除）。
 - 输出每处命中所在的整句及定位符，供逐条判断：本人 / 同名异人 / 字面误中。
 用法: python3 scripts/scan.py 人物/史记/纪信.md [--all]   （--all 连“已查”的书也扫）
 """
@@ -24,7 +24,10 @@ def sentence(p, i, j):
 def scan(path, include_checked=False):
     meta = yaml.safe_load(path.read_text(encoding="utf-8").split("---\n", 2)[1])
     first = path.parent.name
-    terms = meta.get("检索词") or [meta["姓名"]] + [a for a in (meta.get("别称") or []) if len(a) >= 2]
+    # “检索词”只增不替：本名总要搜（曾因检索词“子肃之”从未搜过“庾肃之”）
+    name = re.sub("（.*", "", meta["姓名"])
+    terms = meta.get("检索词") or [a for a in (meta.get("别称") or []) if len(a) >= 2]
+    terms = [*terms, *([name] if len(name) >= 2 else [])] or [meta["姓名"]]
     excl = [re.compile(x) for x in (meta.get("检索排除") or [])]
     done = set(meta.get("已查") or []) if not include_checked else {first}
     books = [b for b in ORDER[ORDER.index(first):] if b not in done]
