@@ -49,6 +49,9 @@ HAO = {
     "刘庄": "魏书·9·2 北史·4·82",
 }
 
+# 人物: 明末流寇绰号与其同名（罗汝才号“曹操”），这些条目说的是流寇
+CHUOHAO = {"曹操": "明史·30·22 明史·268·10 明史·273·11 明史·273·14 明史·309·8 明史·309·10 明史·309·12 明史·309·13 明史·309·20 明史·309·30"}
+
 
 def main():
     n = moved = 0
@@ -57,13 +60,14 @@ def main():
         juans = set(paras(BIAO.get(f.stem, "")))
         words = paras(LIAN.get(f.stem, ""))
         hao = set(paras(HAO.get(f.stem, "")))
+        chuo = set(paras(CHUOHAO.get(f.stem, "")))
         sec, out = "正文", []
         for l in body.split("\n"):
             if l.startswith("## "):
                 sec = l[3:].strip()
             m = re.search(r"\[汉书·19下·([0-9-]+)[｜\]]", l)
             h_ = re.search(r"\[([^｜\]]+)[｜\]]", l)
-            if sec != "品评依据" and (m and m[1] in juans or sec in ("后世", "互见") and h_ and h_[1] in hao and f.stem not in l
+            if sec != "品评依据" and (m and m[1] in juans or sec in ("后世", "互见") and h_ and (h_[1] in hao and f.stem not in l or h_[1] in chuo)
                                     or sec in ("后世", "互见") and "](" in l and any(w in l for w in words)):
                 n += 1
                 continue
