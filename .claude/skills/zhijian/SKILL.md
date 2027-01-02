@@ -69,6 +69,7 @@ python3 scripts/shaicha.py --看 曹操 刘秀   # 名人过目清单
    reanchor.py → build_yuanwen.py → index.py → verify.py（须 0 错误）→ 回归.py
    ```
    命令开头写 `set -e -o pipefail`，任何一步失败就停，通过了才提交。曾因没拦住 `reanchor.py` 报错而推送了坏版本。
+   提交用 `git add -u 人物 原文 …` 之外还要 `git add 原文`：新引到一卷会生成新文件，只用 `git add -u` 会漏掉，CI 校验就失败。
 6. 提交推送后按完整提交号查网站发布，build、deploy 成功才算完。
 
 ## 汇报
