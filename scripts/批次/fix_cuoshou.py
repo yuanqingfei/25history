@@ -25,6 +25,14 @@ LIAN = {
     "刘超": "刘超合", "姚兴": "姚兴降 姚兴战", "毛宝": "毛宝定", "张祚": "张祚注", "戴熙": "戴熙撰", "刘曜": "刘曜唐", "谯周": "昭周子",
 }
 
+# 人物: 称号被长称号套住（曹操名下的“世祖武皇帝”等）而误收的“后世”“互见”条目
+HAO = {
+    "曹操": "晋书·31·42 晋书·75·99 晋书·82·64 晋书·83·51 晋书·89·57 晋书·101·12 晋书·101·15 晋书·102·53 三国志·32·23",
+    "司马懿": "晋书·48·217 晋书·101·15 晋书·108·51 晋书·110·9 晋书·125·43 晋书·130·62",
+    "刘秀": "宋书·94·77 明史·50·6 清史稿·84·6",
+    "刘庄": "魏书·9·2 北史·4·82",
+}
+
 
 def main():
     n = moved = 0
@@ -32,12 +40,14 @@ def main():
         head, body = f.read_text(encoding="utf-8").split("---\n", 2)[1:]
         juans = set(paras(BIAO.get(f.stem, "")))
         words = paras(LIAN.get(f.stem, ""))
+        hao = set(paras(HAO.get(f.stem, "")))
         sec, out = "正文", []
         for l in body.split("\n"):
             if l.startswith("## "):
                 sec = l[3:].strip()
             m = re.search(r"\[汉书·19下·([0-9-]+)[｜\]]", l)
-            if sec != "品评依据" and (m and m[1] in juans
+            h_ = re.search(r"\[([^｜\]]+)[｜\]]", l)
+            if sec != "品评依据" and (m and m[1] in juans or sec in ("后世", "互见") and h_ and h_[1] in hao and f.stem not in l
                                     or sec in ("后世", "互见") and "](" in l and any(w in l for w in words)):
                 n += 1
                 continue

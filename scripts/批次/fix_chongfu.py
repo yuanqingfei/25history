@@ -7,6 +7,15 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bodyline
+from reanchor import HX_ITEM, item_loc
+
+def loc_of(l):
+    r = bodyline.parse_line(l.strip())
+    if r:
+        return r[0]
+    m = HX_ITEM.match(l.strip())
+    return item_loc(m) if m else None
+
 
 RANK = {"正文": 0, "后世": 1, "互见": 2}
 n = files = 0
@@ -19,9 +28,9 @@ for f in bodyline.all_files():
             sec = l[3:].strip()
         if sec == "品评依据":
             continue
-        r = bodyline.parse_line(l)
-        if r:
-            key, (a, b) = bodyline.span(r[0])
+        loc = loc_of(l)
+        if loc:
+            key, (a, b) = bodyline.span(loc)
             items.append((i, sec if sec in RANK else "正文", key, a, b))
     drop = set()
     for i, s, key, a, b in sorted(items, key=lambda x: (RANK[x[1]], x[3] - x[4], x[0])):

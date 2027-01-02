@@ -55,7 +55,9 @@ def process(path: Path, cm, ctx):
         body = insert_block(body, info_block(path, meta, ctx["fams"]))
     elif "家族" in path.parts:
         body = insert_block(body, family_block(path, meta, ctx["pf"], ctx["names"]))
-    path.write_text("---\n" + "\n".join(hl) + "---\n" + body, encoding="utf-8")
+    new = "---\n" + "\n".join(hl) + "---\n" + body
+    if new != path.read_text(encoding="utf-8"):      # 只写有变化的：全量重写两万文件在 Windows 上常撞文件占用
+        path.write_text(new, encoding="utf-8")
 
 
 HX_ITEM = re.compile(r"^-\s*(?:\[(?P<loc>[^\]｜]+(?:｜.+)?)\]\(\.\./[^)]*\)|(?P<text>.+)〔\[(?P<ref>[^\]｜]+)\]\([^)]*\)〕|(?P<plain>\S.*))\s*$")
